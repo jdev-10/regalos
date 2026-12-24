@@ -1,4 +1,4 @@
-/* Regalos entre amigos · versión aa3d19ad1b */
+/* Regalos entre amigos · versión c5af60f23f */
 /* Regalos entre amigos · datos cifrados en GitHub.
    Todo se cifra y descifra dentro del dispositivo (AES-GCM 256). GitHub solo guarda datos ilegibles.
    - config.json (repositorio público): datos de acceso cifrados con la contraseña del grupo.
@@ -72,21 +72,23 @@ const bodyJSON=async r=>{try{return JSON.parse(await bodyText(r));}catch(e){retu
 function diag(x){DIAG.push({t:new Date().toISOString().slice(11,19),...x});if(DIAG.length>30)DIAG.shift();}
 async function viaBlob(sha,cf,path){const rb=await gh('',{sub:'git/blobs/'+encodeURIComponent(sha),cf});const info={archivo:path,modo:'blob',http:rb.status,tipo:rb.headers.get('content-type')};
  if(!rb.ok){diag(info);return null;}const txt=await bodyText(rb);let jb=null;try{jb=JSON.parse(txt);}catch(e){}
- let b=jb&&typeof jb.content==='string'&&jb.encoding==='base64'?b64d(jb.content.replace(/\s+/g,'')):null;b=await gunzipIf(b);
+ const b=jb&&typeof jb.content==='string'&&jb.encoding==='base64'?b64d(jb.content.replace(/\s+/g,'')):null;
  diag({...info,largo:txt.length,json:!!jb,bytes:b?b.length:0,inicio:hex(b)});return b;}
+/* GitHub a veces "convierte" un archivo que cree que es texto (pasó con UTF-16), y cambia los bytes.
+   Por eso se comprueba la huella (sha) de lo que llega contra la que GitHub dice tener; si no coincide,
+   se pide el archivo como "blob", que siempre llega intacto. */
 async function getFile(path,etag,cf){const r=await gh(path,{etag,cf});
  if(r.status===304)return {same:true};if(r.status===404)return null;if(!r.ok)throw E('http'+r.status);
  const et=r.headers.get('ETag'),txt=await bodyText(r);let j=null;try{j=JSON.parse(txt);}catch(e){}
- let sha=j&&typeof j.sha==='string'?j.sha:null,bytes=null;
- if(j&&!Array.isArray(j)&&typeof j.content==='string'&&j.content)bytes=b64d(j.content.replace(/\s+/g,''));
- bytes=await gunzipIf(bytes);
- diag({archivo:path,modo:'normal',http:r.status,tipo:r.headers.get('content-type'),largo:txt.length,json:!!j,claves:j&&!Array.isArray(j)?Object.keys(j).slice(0,14).join(','):(Array.isArray(j)?'lista':'—'),
-  type:j&&j.type,encoding:j&&j.encoding,size:j&&j.size,bytes:bytes?bytes.length:0,inicio:hex(bytes),texto:j?'':txt.slice(0,40).replace(/[^\x20-\x7e]/g,'·')});
- if(!okB(bytes)&&sha&&j&&j.size>0)bytes=(await viaBlob(sha,cf,path))||bytes;
- if(!okB(bytes)){try{const r2=await gh(path,{raw:true,cf});const info={archivo:path,modo:'tal cual',http:r2.status,tipo:r2.headers.get('content-type')};
-   if(r2.ok){let b2=await gunzipIf(new Uint8Array(await r2.arrayBuffer()));diag({...info,bytes:b2.length,inicio:hex(b2)});if(okB(b2))bytes=b2;}else diag(info);}catch(e){diag({archivo:path,modo:'tal cual',error:e.code||e.message});}}
- if(!okB(bytes))throw E('formato',`GitHub mandó algo que no se reconoce (${path}).`);
- return {bytes,etag:et,sha:sha||await gitSha(bytes)};}
+ if(!j||Array.isArray(j)||typeof j.sha!=='string')throw E('formato',`GitHub mandó algo que no se reconoce (${path}).`);
+ const sha=j.sha,good=async b=>!!b&&(typeof j.size!=='number'||b.length===j.size)&&await gitSha(b)===sha;
+ let bytes=typeof j.content==='string'&&j.content?b64d(j.content.replace(/\s+/g,'')):null;
+ const ok1=await good(bytes);
+ diag({archivo:path,modo:'normal',http:r.status,tipo:r.headers.get('content-type'),json:true,type:j.type,encoding:j.encoding,size:j.size,bytes:bytes?bytes.length:0,inicio:hex(bytes),intacto:ok1?'sí':'no'});
+ if(!ok1){bytes=await viaBlob(sha,cf,path);
+  if(!(await good(bytes))){bytes=null;try{const r2=await gh(path,{raw:true,cf});if(r2.ok){const b2=await gunzipIf(new Uint8Array(await r2.arrayBuffer()));const g2=await good(b2);diag({archivo:path,modo:'tal cual',http:r2.status,bytes:b2.length,inicio:hex(b2),intacto:g2?'sí':'no'});if(g2)bytes=b2;}}catch(e){diag({archivo:path,modo:'tal cual',error:e.code||e.message});}}}
+ if(!bytes)throw E('formato',`GitHub no entregó ${path} intacto.`);
+ return {bytes,etag:et,sha};}
 async function putFile(path,bytes,sha,message,cf){const r=await gh(path,{method:'PUT',cf,body:{message,content:b64e(bytes),branch:(cf||CF).branch||'main',...(sha?{sha}:{})}});
  if(r.status===409||r.status===422)throw E('choque');if(r.status===404)throw E('repo','No se encontró el repositorio de datos.');if(!r.ok)throw E('http'+r.status);
  const j=await bodyJSON(r);if(!j||!j.content)throw E('formato','GitHub no confirmó el guardado.');return j.content.sha;}
