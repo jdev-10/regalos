@@ -487,7 +487,7 @@ body.lock{overflow:hidden}
 @media(max-width:899px){.toasts{bottom:88px}}
 
 img.broken{visibility:hidden}
-.sync{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;font-weight:800;font-size:13px;background:var(--card);color:var(--mute);white-space:nowrap}
+.sync{border:0;cursor:pointer;font:inherit;display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 12px;border-radius:999px;font-weight:800;font-size:13px;background:var(--card);color:var(--mute);white-space:nowrap}
 .sync .ti{font-size:17px}.sync.run .ti{animation:gira 1s linear infinite}.sync.off{color:#8a5a00;background:#fff3d6}.sync.bad{color:#b42318;background:#fde7e4}
 @keyframes gira{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.sync.run .ti{animation:none}}
@@ -510,7 +510,7 @@ body.gating .ch .nb,body.gating #fab,body.gating .sync{display:none}
 <button class="nb" data-act="go" data-v="grupos"><i class="ti ti-shopping-cart" aria-hidden="true"></i><span>Grupos</span></button>
 <span class="sp"></span>
 <button class="nb" data-act="go" data-v="yo"><i class="ti ti-user" aria-hidden="true"></i><span>Mi perfil</span></button>
-<span id="sync" class="sync" hidden role="status"></span>
+<button type="button" id="sync" class="sync" hidden></button>
 <button class="nb ic" data-act="go" data-v="ajustes" aria-label="Ajustes" title="Ajustes"><i class="ti ti-settings" aria-hidden="true"></i></button>
 </div></div></header>
 <main id="app"><section class="band load"><p>Cargando perfiles…</p></section></main>

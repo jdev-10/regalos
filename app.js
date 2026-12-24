@@ -1,4 +1,4 @@
-/* Regalos entre amigos · versión d43971cf9b */
+/* Regalos entre amigos · versión b871cd29d8 */
 /* Regalos entre amigos · datos cifrados en GitHub.
    Todo se cifra y descifra dentro del dispositivo (AES-GCM 256). GitHub solo guarda datos ilegibles.
    - config.json (repositorio público): datos de acceso cifrados con la contraseña del grupo.
@@ -50,8 +50,8 @@ const ls={get:k=>{try{return localStorage.getItem(k);}catch(e){return null;}},se
 /* ---------- GitHub ---------- */
 let CF=null,DEK=null,GSALT=null;
 const enc=p=>p.split('/').map(encodeURIComponent).join('/');
-async function gh(path,{method='GET',body,raw=false,etag=null,repoInfo=false,cf=CF}={}){
- const url=repoInfo?`${API}/repos/${enc(cf.owner)}/${enc(cf.repo)}`:`${API}/repos/${enc(cf.owner)}/${enc(cf.repo)}/contents/${enc(path)}`+(method==='GET'?`?ref=${encodeURIComponent(cf.branch||'main')}`:'');
+async function gh(path,{method='GET',body,raw=false,etag=null,repoInfo=false,sub=null,cf=CF}={}){
+ const base=`${API}/repos/${enc(cf.owner)}/${enc(cf.repo)}`,url=repoInfo?base:sub?`${base}/${sub}`:`${base}/contents/${enc(path)}`+(method==='GET'?`?ref=${encodeURIComponent(cf.branch||'main')}`:'');
  const h={'Authorization':'Bearer '+cf.token,'Accept':raw?'application/vnd.github.raw+json':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
  if(etag)h['If-None-Match']=etag;if(body)h['Content-Type']='application/json';
  let r;try{r=await fetch(url,{method,headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store',referrerPolicy:'no-referrer'});}catch(e){throw E('offline','Sin conexión');}
@@ -60,9 +60,15 @@ async function gh(path,{method='GET',body,raw=false,etag=null,repoInfo=false,cf=
   throw E(lim?'limite':'permiso',lim?'GitHub pidió esperar un momento. Se volverá a intentar solo.':'El permiso de GitHub no deja hacer esto.');}
  if(r.status>=500)throw E('servidor','GitHub no respondió.');
  return r;}
-async function getFile(path,etag,cf){const r=await gh(path,{raw:true,etag,cf});
+/* Lee un archivo con la respuesta normal de GitHub (JSON con el contenido en base64).
+   Si pesa más de 1 MB, GitHub no manda el contenido ahí y se pide como "blob". */
+async function getFile(path,etag,cf){const r=await gh(path,{etag,cf});
  if(r.status===304)return {same:true};if(r.status===404)return null;if(!r.ok)throw E('http'+r.status);
- const bytes=new Uint8Array(await r.arrayBuffer());return {bytes,etag:r.headers.get('ETag'),sha:await gitSha(bytes)};}
+ const j=await r.json().catch(()=>null);if(!j||Array.isArray(j)||j.type!=='file'||!j.sha)throw E('formato','GitHub mandó algo que no es un archivo.');
+ let b64=j.encoding==='base64'?(j.content||''):'';
+ if(!b64&&j.size>0){const rb=await gh('',{sub:'git/blobs/'+encodeURIComponent(j.sha),cf});if(!rb.ok)throw E('http'+rb.status);const jb=await rb.json();if(jb.encoding!=='base64')throw E('formato');b64=jb.content||'';}
+ const bytes=b64d(b64.replace(/\s+/g,''));
+ return {bytes,etag:r.headers.get('ETag'),sha:j.sha};}
 async function putFile(path,bytes,sha,message,cf){const r=await gh(path,{method:'PUT',cf,body:{message,content:b64e(bytes),branch:(cf||CF).branch||'main',...(sha?{sha}:{})}});
  if(r.status===409||r.status===422)throw E('choque');if(r.status===404)throw E('repo','No se encontró el repositorio de datos.');if(!r.ok)throw E('http'+r.status);
  return (await r.json()).content.sha;}
@@ -116,7 +122,7 @@ function rememberG(){ls.set('regalos.gh.grupos',JSON.stringify([...G.keys()]));}
 
 /* ---------- sincronizar ---------- */
 const tm={},busy={},again={};
-const status={err:null,offline:false};
+const status={err:null,offline:false,donde:''};
 function pendingCount(){return Object.keys(M.pend).length+[...G.values()].reduce((n,g)=>n+Object.keys(g.pend).length,0);}
 function setStatus(){const s=RT.status();if(RT.onStatus)try{RT.onStatus(s);}catch(e){}}
 const stOf=k=>k==='main'?M:G.get(k);
@@ -135,7 +141,7 @@ async function push(k){if(busy[k]){again[k]=true;return;}const s0=stOf(k);if(!s0
     await savePend(k);await cacheRemote(k,bytes,s);break;}
    catch(e){if(e.code==='choque'&&n<6){await pull(k,true);continue;}throw e;}}
   status.err=null;status.offline=false;}
- catch(e){if(e.code==='offline'){status.offline=true;}else status.err=e;setTimeout(()=>push(k),e.code==='limite'?60000:15000);}
+ catch(e){if(e.code==='offline'){status.offline=true;}else{status.err=e;status.donde='guardar';}setTimeout(()=>push(k),e.code==='limite'?60000:15000);}
  finally{busy[k]=false;setStatus();if(again[k]){again[k]=false;push(k);}}}
 async function pull(k,force){const s=stOf(k);if(!s)return;
  const f=await getFile(fileOf(k),force?null:s.etag);
@@ -150,7 +156,7 @@ let syncing=null;
 function syncAll(){if(syncing)return syncing;syncing=(async()=>{
  try{await pull('main');for(const gid of [...G.keys()])await pull(gid);status.offline=false;status.err=null;emit();
   if(Object.keys(M.pend).length)push('main');G.forEach((g,gid)=>{if(Object.keys(g.pend).length)push(gid);});}
- catch(e){if(e.code==='offline')status.offline=true;else status.err=e;}
+ catch(e){if(e.code==='offline')status.offline=true;else{status.err=e;status.donde='leer';console.warn('Regalos: no se pudo cargar',e.code,e.message);}}
  finally{syncing=null;setStatus();}})();return syncing;}
 
 /* ---------- fotos ---------- */
@@ -203,7 +209,7 @@ async function loadLocal(){const c=await idb.get('c:main').catch(()=>null);M.pen
 
 const RT={box:null,onImg:null,onStatus:null,onGone:null,
  rid,clone,stable,
- status(){const n=pendingCount(),b=Object.values(busy).some(Boolean);return {pendientes:n,guardando:b,sinConexion:status.offline,error:status.err?{code:status.err.code,msg:status.err.message}:null,listo:M.fresh};},
+ status(){const n=pendingCount(),b=Object.values(busy).some(Boolean);return {pendientes:n,guardando:b,sinConexion:status.offline,error:status.err?{code:status.err.code,msg:status.err.message,donde:status.donde}:null,listo:M.fresh};},
  imgURL,imgBlob:id=>loadImg(id),
  yo:()=>ls.get('regalos.yo')||null,setYo:id=>ls.set('regalos.yo',id||null),
  sync:syncAll,
@@ -537,10 +543,11 @@ function choqueModal(d,cho){const p=S.perf.get(d.pid)||d.p,nm=esc(p.nombre||'est
    onOk:()=>{fin(true);},onDel:()=>{fin(false);endEdit();draw();toast('Se quedó la versión de la otra persona.');},
    mount:w=>{const o=new MutationObserver(()=>{if(!w.isConnected){o.disconnect();fin(false);}});o.observe(document.body,{childList:true});}});});}
 function syncChip(st){const el=document.getElementById('sync');if(!el)return;let h='',t='',c='';
- if(st.error&&st.error.code!=='offline'){h=`${ico('ti-alert-triangle')}<span>No se guardó</span>`;t=st.error.msg||'Hubo un problema al guardar. Se volverá a intentar.';c='bad';}
+ if(st.error&&st.error.code!=='offline'){const e=st.error,M={token:'El permiso de GitHub ya no funciona; quizá caducó. Quien administra la página debe renovarlo en Ajustes → Contraseña y permiso.',permiso:'El permiso de GitHub no deja usar el repositorio de datos. Revisa que tenga "Contents: Read and write" y acceso a ese repositorio.',limite:'GitHub pidió esperar un momento. Se volverá a intentar solo.',servidor:'GitHub no respondió. Se volverá a intentar solo.',clave:'Los datos no se pudieron descifrar con esta configuración.',formato:'GitHub mandó los datos en una forma inesperada.'};
+  h=`${ico('ti-alert-triangle')}<span>${e.donde==='leer'?'No se pudo cargar':'No se guardó'}</span>`;t=(M[e.code]||e.msg||'Hubo un problema.')+` (código: ${e.code||'?'})`;c='bad';}
  else if(st.sinConexion){h=`${ico('ti-wifi-off')}<span>Sin conexión</span>`;t=st.pendientes?'Tus cambios se guardarán cuando vuelva el internet.':'Estás viendo lo último que se cargó.';c='off';}
  else if(st.guardando||st.pendientes){h=`${ico('ti-loader-2')}<span>Guardando…</span>`;t='Guardando tus cambios.';c='run';}
- el.hidden=!h;el.className='sync '+c;el.innerHTML=h;el.title=t;el.setAttribute('aria-label',t);}
+ el.hidden=!h;el.className='sync '+c;el.innerHTML=h;el.title=t;el.setAttribute('aria-label',t);el.dataset.act='syncInfo';}
 function cancelEdit(){if(!S.d){endEdit();draw();return;}
  if(!dChanged()){endEdit();draw();return;}
  confirmar('¿Descartar tus cambios?','Todo lo que cambiaste desde que entraste a editar se va a perder.','Descartar cambios',()=>{endEdit();draw();toast('Cambios descartados');});}
@@ -1204,7 +1211,7 @@ const A={
  borrarPerfil:()=>{const p=S.perf.get(S.v.id);if(!p)return;confirmar(`¿Borrar el perfil de ${p.nombre}?`,'Se borran su perfil, sus secciones y los grupos de su cumpleaños. No se puede deshacer.','Borrar perfil',()=>borrarPerfil(p.id));},
  nuevoGrupo:()=>grupoModal(null),editGrupo:()=>grupoModal(S.v.id),abrirGrupo:()=>abrirGrupoModal(),claveGrupo:()=>claveGrupoModal(S.v.id),
  cerrarGrupo:()=>confirmar('¿Cerrar este grupo en este dispositivo?','No se borra nada. Para volver a verlo tendrás que escribir su contraseña.','Cerrar grupo',async()=>{await RT.olvidarGrupo(S.v.id);go({v:'grupos'});},false),
- quien:()=>quienModal(false),bloquear:()=>bloquearModal(),adminCfg:()=>adminModal(),deLista:()=>deLista(),sorpresa:()=>sorpresa(),
+ quien:()=>quienModal(false),syncInfo:e=>{if(e&&e.title)toast(e.title,8000);RT.sync();},bloquear:()=>bloquearModal(),adminCfg:()=>adminModal(),deLista:()=>deLista(),sorpresa:()=>sorpresa(),
  ceBuy:e=>ce(e.dataset.id,{estado:e.checked?'comprado':'carrito'}),
  ceRev:e=>ce(e.dataset.id,{revelado:e.dataset.r==='1'}),
  ceDel:e=>{const id=e.dataset.id;confirmar('¿Quitar del carrito?','Se quita de la lista de este grupo.','Quitar',()=>{S.cart.delete(id);remove('carrito/'+id);render();});},
