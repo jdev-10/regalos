@@ -1,0 +1,10 @@
+{
+ "app": "regalos-amigos",
+ "v": 1,
+ "kdf": {
+  "alg": "PBKDF2-SHA256",
+  "iter": 600000,
+  "salt": "vD6tQ5Va6aQgYWVixIHgzA=="
+ },
+ "box": "AX2r/OxBvEQ8608uPclRnzz+AqThG4H7TdYbFrWP9H5i5PZVhgHlhVJJFHSK1xEA0ok4Dq1yJ99uhDv+HzlH9QppkxqSqhXrula2nkFQZvHnbZPRnly4K8E/Vv5GR+RCck9ex8BPnGjuSm9cC6LW0mjp+Ed2YnEISwFwWShji9plhNdfq6rvJ9kn1G9chEeFQ2OrHfso6OnSGOkApxWjLks60mUQalrioBGyd0vXcOCJuL838kSPH1hiWRg8knzTcNZl3aPGuCE7hH7kzpyTF6243CrkY9xR0pBFguNlHacU/f2MpFwChxdbusz8Bp1fuqws0qXOhPHV1/55wrrML6Wc5AI/lDTAoha4rOsQQFAr56pe/VBB18ksyWgUHDpZ+IQkCDYvHvKX"
+}
