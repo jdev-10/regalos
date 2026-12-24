@@ -1,4 +1,4 @@
-/* Regalos entre amigos · versión b871cd29d8 */
+/* Regalos entre amigos · versión aa3d19ad1b */
 /* Regalos entre amigos · datos cifrados en GitHub.
    Todo se cifra y descifra dentro del dispositivo (AES-GCM 256). GitHub solo guarda datos ilegibles.
    - config.json (repositorio público): datos de acceso cifrados con la contraseña del grupo.
@@ -60,21 +60,39 @@ async function gh(path,{method='GET',body,raw=false,etag=null,repoInfo=false,sub
   throw E(lim?'limite':'permiso',lim?'GitHub pidió esperar un momento. Se volverá a intentar solo.':'El permiso de GitHub no deja hacer esto.');}
  if(r.status>=500)throw E('servidor','GitHub no respondió.');
  return r;}
-/* Lee un archivo con la respuesta normal de GitHub (JSON con el contenido en base64).
-   Si pesa más de 1 MB, GitHub no manda el contenido ahí y se pide como "blob". */
+/* Lee un archivo de GitHub. Primero la respuesta normal (JSON con base64); si lo que llega no es un
+   archivo de la página (todos empiezan con el byte 1), prueba "tal cual" y como "blob". Guarda qué llegó
+   en cada intento para el diagnóstico, sin datos ni contraseñas. */
+const okB=b=>!!b&&b.length>13&&b[0]===1;
+const hex=b=>b?[...b.subarray(0,6)].map(x=>x.toString(16).padStart(2,'0')).join(' '):'—';
+async function gunzipIf(b){if(b&&b.length>2&&b[0]===0x1f&&b[1]===0x8b&&typeof DecompressionStream==='function'){try{return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}catch(e){}}return b;}
+const DIAG=[];
+const bodyText=async r=>td.decode(await gunzipIf(new Uint8Array(await r.arrayBuffer())));
+const bodyJSON=async r=>{try{return JSON.parse(await bodyText(r));}catch(e){return null;}};
+function diag(x){DIAG.push({t:new Date().toISOString().slice(11,19),...x});if(DIAG.length>30)DIAG.shift();}
+async function viaBlob(sha,cf,path){const rb=await gh('',{sub:'git/blobs/'+encodeURIComponent(sha),cf});const info={archivo:path,modo:'blob',http:rb.status,tipo:rb.headers.get('content-type')};
+ if(!rb.ok){diag(info);return null;}const txt=await bodyText(rb);let jb=null;try{jb=JSON.parse(txt);}catch(e){}
+ let b=jb&&typeof jb.content==='string'&&jb.encoding==='base64'?b64d(jb.content.replace(/\s+/g,'')):null;b=await gunzipIf(b);
+ diag({...info,largo:txt.length,json:!!jb,bytes:b?b.length:0,inicio:hex(b)});return b;}
 async function getFile(path,etag,cf){const r=await gh(path,{etag,cf});
  if(r.status===304)return {same:true};if(r.status===404)return null;if(!r.ok)throw E('http'+r.status);
- const j=await r.json().catch(()=>null);if(!j||Array.isArray(j)||j.type!=='file'||!j.sha)throw E('formato','GitHub mandó algo que no es un archivo.');
- let b64=j.encoding==='base64'?(j.content||''):'';
- if(!b64&&j.size>0){const rb=await gh('',{sub:'git/blobs/'+encodeURIComponent(j.sha),cf});if(!rb.ok)throw E('http'+rb.status);const jb=await rb.json();if(jb.encoding!=='base64')throw E('formato');b64=jb.content||'';}
- const bytes=b64d(b64.replace(/\s+/g,''));
- return {bytes,etag:r.headers.get('ETag'),sha:j.sha};}
+ const et=r.headers.get('ETag'),txt=await bodyText(r);let j=null;try{j=JSON.parse(txt);}catch(e){}
+ let sha=j&&typeof j.sha==='string'?j.sha:null,bytes=null;
+ if(j&&!Array.isArray(j)&&typeof j.content==='string'&&j.content)bytes=b64d(j.content.replace(/\s+/g,''));
+ bytes=await gunzipIf(bytes);
+ diag({archivo:path,modo:'normal',http:r.status,tipo:r.headers.get('content-type'),largo:txt.length,json:!!j,claves:j&&!Array.isArray(j)?Object.keys(j).slice(0,14).join(','):(Array.isArray(j)?'lista':'—'),
+  type:j&&j.type,encoding:j&&j.encoding,size:j&&j.size,bytes:bytes?bytes.length:0,inicio:hex(bytes),texto:j?'':txt.slice(0,40).replace(/[^\x20-\x7e]/g,'·')});
+ if(!okB(bytes)&&sha&&j&&j.size>0)bytes=(await viaBlob(sha,cf,path))||bytes;
+ if(!okB(bytes)){try{const r2=await gh(path,{raw:true,cf});const info={archivo:path,modo:'tal cual',http:r2.status,tipo:r2.headers.get('content-type')};
+   if(r2.ok){let b2=await gunzipIf(new Uint8Array(await r2.arrayBuffer()));diag({...info,bytes:b2.length,inicio:hex(b2)});if(okB(b2))bytes=b2;}else diag(info);}catch(e){diag({archivo:path,modo:'tal cual',error:e.code||e.message});}}
+ if(!okB(bytes))throw E('formato',`GitHub mandó algo que no se reconoce (${path}).`);
+ return {bytes,etag:et,sha:sha||await gitSha(bytes)};}
 async function putFile(path,bytes,sha,message,cf){const r=await gh(path,{method:'PUT',cf,body:{message,content:b64e(bytes),branch:(cf||CF).branch||'main',...(sha?{sha}:{})}});
  if(r.status===409||r.status===422)throw E('choque');if(r.status===404)throw E('repo','No se encontró el repositorio de datos.');if(!r.ok)throw E('http'+r.status);
- return (await r.json()).content.sha;}
+ const j=await bodyJSON(r);if(!j||!j.content)throw E('formato','GitHub no confirmó el guardado.');return j.content.sha;}
 async function delFile(path,sha,message){const r=await gh(path,{method:'DELETE',body:{message,sha,branch:CF.branch||'main'}});
  if(r.status===404)return;if(r.status===409||r.status===422)throw E('choque');if(!r.ok)throw E('http'+r.status);}
-async function listDir(path){const r=await gh(path);if(r.status===404)return [];if(!r.ok)throw E('http'+r.status);const j=await r.json();return Array.isArray(j)?j:[];}
+async function listDir(path){const r=await gh(path);if(r.status===404)return [];if(!r.ok)throw E('http'+r.status);const j=await bodyJSON(r);return Array.isArray(j)?j:[];}
 
 /* ---------- datos: cada documento lleva la hora de su último cambio ---------- */
 const merge=(a,b)=>{const o={...a};for(const [p,e] of Object.entries(b||{}))if(!o[p]||e.t>=o[p].t)o[p]=e;return o;};
@@ -211,6 +229,8 @@ const RT={box:null,onImg:null,onStatus:null,onGone:null,
  rid,clone,stable,
  status(){const n=pendingCount(),b=Object.values(busy).some(Boolean);return {pendientes:n,guardando:b,sinConexion:status.offline,error:status.err?{code:status.err.code,msg:status.err.message,donde:status.donde}:null,listo:M.fresh};},
  imgURL,imgBlob:id=>loadImg(id),
+ async diagnostico(){DIAG.length=0;let res='';try{await pull('main',true);res='Se leyó bien.';}catch(e){res='Error: '+(e.code||'')+' '+(e.message||'');}
+  const box=RT.box||{};return ['Regalos · diagnóstico ('+new Date().toLocaleString('es-MX')+')','Navegador: '+navigator.userAgent,'Repositorio: '+(box.owner||'?')+'/'+(box.repo||'?')+' · rama '+(box.branch||'main'),'Resultado: '+res,...DIAG.map(d=>Object.entries(d).filter(([k,v])=>v!==''&&v!=null).map(([k,v])=>k+'='+v).join(' · '))].join('\n');},
  yo:()=>ls.get('regalos.yo')||null,setYo:id=>ls.set('regalos.yo',id||null),
  sync:syncAll,
  /* pide los cambios más recientes antes de guardar algo editado con calma */
@@ -243,7 +263,7 @@ const RT={box:null,onImg:null,onStatus:null,onGone:null,
   await keepKey('kek',pw,b64d(cfg.kdf.salt),cfg.kdf.iter);const box=await openBox(cfg,await loadKey('kek'));await useBox(box);await loadLocal();},
  async configurar({owner,repo,branch,token,pw}){const cf={owner:owner.trim(),repo:repo.trim(),branch:(branch||'main').trim(),token:token.trim()};
   const r=await gh('',{repoInfo:true,cf});if(r.status===404)throw E('repo','No se encontró ese repositorio, o el permiso no puede verlo.');if(!r.ok)throw E('repo','No se pudo revisar el repositorio.');
-  const info=await r.json();if(!info.private)throw E('publico','El repositorio de datos debe ser privado.');
+  const info=await bodyJSON(r)||{};if(!info.private)throw E('publico','El repositorio de datos debe ser privado.');
   if(await getFile(MAIN,null,cf))throw E('existe','Ese repositorio ya tiene datos. Si perdiste config.json, súbelo otra vez en lugar de configurar de nuevo.');
   const dek=rnd(32),box={owner:cf.owner,repo:cf.repo,branch:cf.branch,token:cf.token,dek:b64e(dek),gsalt:b64e(rnd(16)),creado:new Date().toISOString()};
   DEK=await crypto.subtle.importKey('raw',dek,'AES-GCM',false,['encrypt','decrypt']);
@@ -857,6 +877,8 @@ function abrirGrupoModal(){modal({t:'Abrir un grupo',ok:'Abrir',body:`${fText('a
 function claveGrupoModal(gid){modal({t:'Cambiar contraseña del grupo',ok:'Cambiar',body:`<p style="margin:0">Los demás integrantes tendrán que escribir la nueva para volver a abrirlo.</p><div class="two">${fText('cgPw','Nueva contraseña','','','password')}${fText('cgPw2','Repítela','','','password')}</div>`,
  onOk:async w=>{const a=$('#cgPw',w).value,b=$('#cgPw2',w).value;if(a.trim().length<8){err(w,'Debe tener al menos 8 caracteres.');return false;}if(a!==b){err(w,'Las dos contraseñas no son iguales.');return false;}
   err(w,'Cambiando…');try{await RT.cambiarClaveGrupo(gid,a);toast('Contraseña cambiada. Avísales a los demás.',5000);}catch(e){err(w,e&&e.code==='offline'?'Necesitas conexión para cambiarla.':'No se pudo cambiar. Inténtalo otra vez.');return false;}}});}
+function diagModal(){const m=modal({t:'Diagnóstico de conexión',noOk:true,wide:true,body:`<p style="margin:0">Revisa qué llega desde GitHub. No incluye contraseñas, permisos ni datos de los perfiles.</p><textarea id="dgT" readonly rows="12" style="font:13px/1.45 ui-monospace,Menlo,monospace;width:100%">Revisando…</textarea><div class="row"><button type="button" class="b p" id="dgC">${ico('ti-copy')} Copiar</button></div>`,
+ mount:w=>{RT.diagnostico().then(x=>{const ta=$('#dgT',w);if(ta)ta.value=x;});$('#dgC',w).addEventListener('click',e=>{e.stopPropagation();const ta=$('#dgT',w);ta.select();try{navigator.clipboard.writeText(ta.value).then(()=>toast('Copiado'),()=>{document.execCommand('copy');toast('Copiado');});}catch(x){document.execCommand('copy');toast('Copiado');}});}});return m;}
 function bloquearModal(){confirmar('¿Cerrar sesión en este dispositivo?','Se olvidan la contraseña, los grupos abiertos y los datos guardados en este dispositivo. En GitHub no se borra nada.','Cerrar sesión',async()=>{const p=RT.status().pendientes;if(p){toast('Espera a que se guarden tus cambios.');return;}await RT.bloquear();location.reload();});}
 function adminModal(){modal({t:'Contraseña y permiso',ok:'Crear config.json',wide:true,body:`<p style="margin:0">Esto es para quien administra la página en GitHub. Se crea un archivo <b>config.json</b> nuevo que tendrás que subir al repositorio de la página, reemplazando el anterior.</p>
  <div class="two">${fText('adPw','Contraseña del grupo (nueva o la misma)','','','password')}${fText('adPw2','Repítela','','','password')}</div>
@@ -873,7 +895,7 @@ function vAjustes(){const yoP=S.me&&S.perf.get(S.me);
 <article class="gc"><h2>Cómo invitar amigos</h2><ol><li>Mándales el link de la página.</li><li>Diles la contraseña del grupo en persona o por otro medio, no en el mismo mensaje.</li><li>En iPhone: ábrela en Safari, toca Compartir y luego "Agregar a pantalla de inicio".</li></ol><p class="mu" style="margin:12px 0 0">Todos pueden editar todos los perfiles. Los carritos de cada grupo tienen su propia contraseña.</p></article>
 <article class="gc"><h2>Respaldo</h2><p style="margin:0">Descarga un archivo con todos los perfiles, secciones y los grupos que tengas abiertos. <b>Este archivo no va cifrado:</b> guárdalo en un lugar seguro.</p><label class="chk"><input type="checkbox" id="bkImg" checked> Incluir las fotos (archivo más pesado)</label><div class="row" style="margin-top:6px"><button class="b p" data-act="respaldo">${ico('ti-download')} Descargar respaldo</button><label class="b">${ico('ti-upload')} Restaurar un respaldo<input type="file" id="rsFile" accept=".json,application/json" hidden></label></div></article>
 ${palAjustes()}
-<article class="gc"><h2>Administración</h2><p style="margin:0">Para quien administra la página en GitHub: cambiar la contraseña del grupo o renovar el permiso.</p><div class="row"><button class="b" data-act="adminCfg">${ico('ti-key')} Contraseña y permiso</button></div></article>
+<article class="gc"><h2>Administración</h2><p style="margin:0">Para quien administra la página en GitHub: cambiar la contraseña del grupo o renovar el permiso.</p><div class="row"><button class="b" data-act="adminCfg">${ico('ti-key')} Contraseña y permiso</button><button class="b" data-act="diag">${ico('ti-stethoscope')} Diagnóstico de conexión</button></div></article>
 ${S.owner&&S.assets?`<article class="gc"><h2>Espacio de fotos</h2><p id="stUse" class="mu" style="margin:0">Revisa cuánto espacio usan las fotos.</p><div class="row"><button class="b" data-act="espacio">Revisar espacio</button><button class="b neg" data-act="limpiar">${ico('ti-trash')} Borrar fotos sin usar</button></div></article>`:''}
 </div></section>`;}
 
@@ -1211,7 +1233,7 @@ const A={
  borrarPerfil:()=>{const p=S.perf.get(S.v.id);if(!p)return;confirmar(`¿Borrar el perfil de ${p.nombre}?`,'Se borran su perfil, sus secciones y los grupos de su cumpleaños. No se puede deshacer.','Borrar perfil',()=>borrarPerfil(p.id));},
  nuevoGrupo:()=>grupoModal(null),editGrupo:()=>grupoModal(S.v.id),abrirGrupo:()=>abrirGrupoModal(),claveGrupo:()=>claveGrupoModal(S.v.id),
  cerrarGrupo:()=>confirmar('¿Cerrar este grupo en este dispositivo?','No se borra nada. Para volver a verlo tendrás que escribir su contraseña.','Cerrar grupo',async()=>{await RT.olvidarGrupo(S.v.id);go({v:'grupos'});},false),
- quien:()=>quienModal(false),syncInfo:e=>{if(e&&e.title)toast(e.title,8000);RT.sync();},bloquear:()=>bloquearModal(),adminCfg:()=>adminModal(),deLista:()=>deLista(),sorpresa:()=>sorpresa(),
+ quien:()=>quienModal(false),diag:()=>diagModal(),syncInfo:e=>{if(e&&e.classList.contains('bad')){diagModal();return;}if(e&&e.title)toast(e.title,8000);RT.sync();},bloquear:()=>bloquearModal(),adminCfg:()=>adminModal(),deLista:()=>deLista(),sorpresa:()=>sorpresa(),
  ceBuy:e=>ce(e.dataset.id,{estado:e.checked?'comprado':'carrito'}),
  ceRev:e=>ce(e.dataset.id,{revelado:e.dataset.r==='1'}),
  ceDel:e=>{const id=e.dataset.id;confirmar('¿Quitar del carrito?','Se quita de la lista de este grupo.','Quitar',()=>{S.cart.delete(id);remove('carrito/'+id);render();});},
@@ -1270,7 +1292,7 @@ async function start(){
  Object.assign(S,{db,user,assets,dl});
  if(!db){clearTimeout(tm);S.err='sin';draw();return;}
  if(user){try{S.me=await user.id();}catch(e){}try{S.owner=!!(await user.isOwner());}catch(e){}try{const c=await user.can('data.write');S.write=c!==false;}catch(e){S.write=true;}}else S.write=true;
- const ok=k=>s=>{if(!s.metadata.fromCache){S.ready[k]=1;if(S.ready.p&&S.ready.g&&S.ready.c){clearTimeout(tm);S.slow=false;}}};
+ const ok=k=>s=>{if(!s.metadata.fromCache&&!S.ready[k]){S.ready[k]=1;if(S.ready.p&&S.ready.g&&S.ready.c){clearTimeout(tm);S.slow=false;}render();}};
  try{const v=JSON.parse(localStorage.getItem('regalos.v')||'null');if(v&&v.v)S.v=v;}catch(e){}
  try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('regalos.borrador.'))S.pend.add(k.slice(17));}}catch(e){}
  try{const d=JSON.parse(localStorage.getItem('regalos.dk')||'[]');if(Array.isArray(d))d.forEach(k=>S.dk.add(String(k)));}catch(e){}
