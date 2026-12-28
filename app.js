@@ -1,4 +1,4 @@
-/* Regalos entre amigos · versión ad5f768376 */
+/* Regalos entre amigos · versión bcf9c9b213 */
 /* Regalos entre amigos · datos cifrados en GitHub.
    Todo se cifra y descifra dentro del dispositivo (AES-GCM 256). GitHub solo guarda datos ilegibles.
    - config.json (repositorio público): datos de acceso cifrados con la contraseña del grupo.
@@ -679,6 +679,17 @@ let tipEl=null,tipT=0;
 function showTip(t,ms){const s=t&&t.dataset.tip;if(!s||!document.body.contains(t))return;if(!tipEl){tipEl=document.createElement('div');tipEl.className='tip';tipEl.setAttribute('role','tooltip');document.body.append(tipEl);}
  clearTimeout(tipT);tipEl.textContent=s;tipEl.hidden=false;const r=t.getBoundingClientRect(),w=tipEl.offsetWidth,h=tipEl.offsetHeight;tipEl.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+'px';tipEl.style.top=(r.top-h-8<8?r.bottom+8:r.top-h-8)+'px';if(ms)tipT=setTimeout(hideTip,ms);}
 function hideTip(){clearTimeout(tipT);if(tipEl)tipEl.hidden=true;}
+/* when edit mode turns on or off, the part you were looking at stays at the same height on screen */
+let lastDraw={ed:null,vk:null};
+const barBottom=()=>Math.max(0,...[$('.top'),$('#app .ebar')].filter(Boolean).map(e=>e.getBoundingClientRect().bottom));
+function ankGet(app){if(scrollY<40)return null;const t0=barBottom(),H=innerHeight;
+ const c=[...new Set($$('[data-ank],[data-b][data-i]',app).filter(e=>!e.closest('.sd')).map(e=>e.dataset.ank?e:(e.closest('[data-ank^="i:"]')||e)))].map(e=>({e,r:e.getBoundingClientRect()})).filter(o=>o.r.height>0);
+ const isIt=e=>!e.dataset.ank||e.dataset.ank.startsWith('i:');let best=null;
+ for(const pass of [1,2])if(!best)for(const o of c){if((pass===2||isIt(o.e))&&o.r.top>=t0-2&&o.r.top<H&&(!best||o.r.top<best.r.top))best=o;}
+ if(!best)for(const o of c){if(o.r.top<t0&&o.r.bottom>t0)best=o;}
+ if(!best)return null;const e=best.e;return {k:e.dataset.ank?['ank',e.dataset.ank]:['bi',e.dataset.b,e.dataset.i],off:best.r.top-t0};}
+function ankSet(app,a){const q=a.k[0]==='ank'?`[data-ank="${CSS.escape(a.k[1])}"]`:`[data-b="${CSS.escape(a.k[1])}"][data-i="${CSS.escape(a.k[2])}"]`;
+ const el=$$(q,app).find(e=>!e.closest('.sd'));if(!el)return;scrollBy(0,el.getBoundingClientRect().top-(barBottom()+a.off));}
 function draw(){hidePop();hideTip();let h;
  if(S.err)h=vErr();
  else if(!S.ready.p&&!S.perf.size)h=`<section class="band load"><div>${giftArt()}<p>${S.slow?'No se pudo conectar todavía. Revisa tu conexión; la página seguirá intentando.':'Cargando perfiles…'}</p></div></section>`;
@@ -686,16 +697,19 @@ function draw(){hidePop();hideTip();let h;
   if(S.slow)h=`<div class="band0"><p class="note">${ico('ti-wifi-off')} Puede que lo que ves no esté actualizado; no se ha podido confirmar con el servidor.</p></div>`+h;}
  const ae=document.activeElement,app=$('#app'),fid=ae&&ae.id&&app.contains(ae)?ae.id:null,sel=fid&&typeof ae.selectionStart==='number'?[ae.selectionStart,ae.selectionEnd]:null,ks={};
  $$('[data-ks]',app).forEach(e=>{ks[e.dataset.ks]=[e.scrollTop,e.scrollLeft];});
+ const vk=[S.v.v,S.v.id,S.v.tab||''].join('|'),ak=lastDraw.vk===vk&&lastDraw.ed!==null&&lastDraw.ed!==!!S.edit?ankGet(app):null;lastDraw={ed:!!S.edit,vk};
  app.innerHTML=h;
  document.body.classList.toggle('editing',!!(S.edit&&S.d));
  {const rs=document.documentElement.style,tp=$('.top'),eb=$('.ebar',app);rs.setProperty('--navh',(tp?tp.offsetHeight:61)+'px');rs.setProperty('--ebh',(eb?eb.offsetHeight:0)+'px');}
  $$('[data-ks]',app).forEach(e=>{const k=ks[e.dataset.ks];if(k){e.scrollTop=k[0];e.scrollLeft=k[1];}});
+ if(ak)ankSet(app,ak);
  if(fid){const el=document.getElementById(fid);if(el){el.focus({preventScroll:true});try{if(sel)el.setSelectionRange(sel[0],sel[1]);}catch(e){}}}
  if(S.edit&&S.hl)[].concat(S.hl).forEach(x=>{const el=app.querySelector(`[data-dnd="${CSS.escape(x)}"]`);if(el)el.classList.add('hl');});
  const tl=$('.ptl',app),ta=tl&&$('.ptab.on',tl);if(tl&&ta&&!ks.tabs){tl.scrollLeft=Math.max(0,ta.offsetLeft-tl.offsetLeft-24);}
  const v=S.v.v,mine=v==='perfil'&&S.v.id===S.me;
  $$('.nb').forEach(b=>{const k=b.dataset.v;b.classList.toggle('on',k===v||(k==='grupos'&&v==='grupo')||(k==='yo'&&mine)||(k==='home'&&v==='perfil'&&!mine));});
- $('#fab').hidden=!(v==='perfil'&&!S.edit&&S.v.tab&&S.v.tab!=='general'&&S.perf.has(S.v.id));}
+ $('#fab').hidden=!(v==='perfil'&&!S.edit&&S.v.tab&&S.v.tab!=='general'&&S.perf.has(S.v.id));
+ {const ne=$('#navEd'),pp=v==='perfil'&&S.perf.has(S.v.id)?PF(S.v.id):null,show=!!(pp&&!S.edit&&canEdit(pp));if(ne){ne.hidden=!show;if(show){const t=pp.id===S.me?'Editar mi perfil':'Editar el perfil de '+(pp.nombre||'');ne.title=t;ne.setAttribute('aria-label',t);}}}}
 function vErr(){return `<section class="band load"><div>${giftArt()}<h2>${S.err==='revoked'?'No se pueden cargar los datos en este momento':'No se pudo abrir la página'}</h2><p class="mu">${S.err==='revoked'?'Inténtalo más tarde.':'Recarga la página. Si sigue igual, avísale a quien la administra.'}</p></div></section>`;}
 
 /* ---------- home ---------- */
@@ -865,7 +879,7 @@ function prodBlockHTML(p,sec,ed){const key=sec?'s':'g',hid=!!(sec&&sec.prodOcult
  return `<p class="hint">${hint}</p><div class="bctl">${sec?`<label class="tog"><input type="checkbox" data-act="prodHide" ${hid?'':'checked'}> Mostrar esta lista a los demás</label>`:''}${sec&&ovn?`<button class="b sm" data-act="prodReset">${ico('ti-arrow-back-up')} Usar lo de General</button>`:''}<button class="b sm neg" data-act="prodClear" data-p="${key}">${ico('ti-trash-x')} Borrar todo</button>${open?'':`<button class="b sm" data-act="catShow" data-p="${key}">${ico('ti-layout-sidebar-right')} Mostrar catálogo</button>`}</div><div class="pwrap${open?' open':''}"><div class="prw">${list}</div>${open?catPanelHTML(p,sec,key):''}</div>`;}
 function vGeneral(p,ed){
  const mo=p.motivos||{},mb2={...mo,id:'m',tipo:'tier',titulo:'Otras cosas favoritas',modo:mo.modo||'niveles',items:mo.items||[]};
- const card=(t,body,full,extra='')=>`<article class="gc${full?' full':''}"><div class="gh"><h2>${t}</h2>${extra}</div>${body}</article>`;
+ const card=(t,body,full,extra='')=>`<article class="gc${full?' full':''}" data-ank="g:${esc(t)}"><div class="gh"><h2>${t}</h2>${extra}</div>${body}</article>`;
  const cm=(p.colores&&p.colores.modo)||'niveles';
  return `<div class="band gen">
 ${card('Productos que me gustarían',prodBlockHTML(p,null,ed),1)}
@@ -896,7 +910,7 @@ function datosHTML(p,sec,pre='dk'){
 function vSeccion(p,sec,ed){
  if(!sec)return `<div class="band">${empty('Cargando sección…')}</div>`;
  const bl=(sec.bloques||[]).filter(b=>b.tipo!=='links'),blocks=bl.map((b,i)=>blkHTML(p,sec,b,i,bl.length,ed)).join(''),prods=prodBlockHTML(p,sec,ed);
- const main=`${blocks||(ed?empty('Esta sección no tiene bloques. Agrega uno para empezar.'):'')}${ed?`<button class="b addb" data-act="nuevoBloque">${ico('ti-plus')} Agregar bloque</button>`:''}${prods?`<section class="blk prods${sec.prodOculto?' off':''}"><div class="bh"><h3>Productos de este tema que me gustarían</h3></div>${prods}</section>`:''}${!blocks&&!prods&&!ed?empty('Esta sección todavía está vacía.'):''}`;
+ const main=`${blocks||(ed?empty('Esta sección no tiene bloques. Agrega uno para empezar.'):'')}${ed?`<button class="b addb" data-act="nuevoBloque">${ico('ti-plus')} Agregar bloque</button>`:''}${prods?`<section class="blk prods${sec.prodOculto?' off':''}" data-ank="prods"><div class="bh"><h3>Productos de este tema que me gustarían</h3></div>${prods}</section>`:''}${!blocks&&!prods&&!ed?empty('Esta sección todavía está vacía.'):''}`;
  return `<div class="band split${ed?' ed':''}"><div>${main}</div><aside class="sd" aria-label="Datos clave"><h3>${ico('ti-info-circle')} Datos clave</h3>${datosHTML(p,sec)}</aside></div>`;}
 function blockBody(p,sec,b,ed){
  const bid=esc(b.id),items=b.items||[],vis=ed?(b.vista==='fichas'?'fichas':'mosaico'):vistaOf(p.id,b);
@@ -914,13 +928,13 @@ function blkHTML(p,sec,b,i,n,ed){const items=b.items||[];if(!ed&&(b.tipo==='nota
  const bid=esc(b.id),vw=b.tipo==='galeria'||b.tipo==='tier',dt=(BL[b.tipo]||['Bloque'])[0];
  const head=ed?`<div class="bh"><input class="bti" id="bt-${bid}" data-b="blk:${bid}:titulo" value="${esc(b.titulo)}" placeholder="${esc(dt)}" aria-label="Título del bloque">${vw?vistaSw(b,b.vista||'mosaico',true):''}<div class="bc">${i>0?`<button class="ib" data-act="blkMv" data-b="${bid}" data-d="-1" aria-label="Subir bloque">${ico('ti-arrow-up')}</button>`:''}${i<n-1?`<button class="ib" data-act="blkMv" data-b="${bid}" data-d="1" aria-label="Bajar bloque">${ico('ti-arrow-down')}</button>`:''}<button class="ib" data-act="blkDel" data-b="${bid}" aria-label="Borrar bloque">${ico('ti-trash')}</button></div></div>`
   :`<div class="bh"><h3>${esc(b.titulo||dt)}</h3>${vw?vistaSw(b,vistaOf(p.id,b),false):''}</div>`;
- return `<section class="blk">${head}${blockBody(p,sec,b,ed)}</section>`;}
+ return `<section class="blk" data-ank="b:${bid}">${head}${blockBody(p,sec,b,ed)}</section>`;}
 function wish(p,sec,b,x,ed){
  const st=estadoItem(p.id,sec.id+':'+x.id,x),mine=p.id===S.me,u=url(x.link),bid=esc(b.id),iid=esc(x.id);let acts='';
  if(!ed){if(u)acts+=`<a class="b sm" href="${esc(u)}" target="_blank" rel="noopener">${ico('ti-external-link')} Ver en tienda</a>`;
   if(mine&&S.write)acts+=`<button class="b sm" data-act="yaLo" data-b="${bid}" data-i="${iid}">${x.yaLoTengo?'Ya no lo tengo':'Ya lo tengo'}</button>`;
   else if(!mine&&S.write&&S.me&&!x.yaLoTengo&&addOk(st))acts+=`<button class="b sm${again(st)?'':' p'}" data-act="alCarrito" data-b="${bid}" data-i="${iid}">${ico('ti-shopping-cart-plus')} ${again(st)?'Agregar otro':'Al carrito'}</button>`;}
- return `<article class="wc" ${ed?`draggable="true" data-dnd="${bid}|${iid}" data-act="item" data-b="${bid}" data-i="${iid}" role="button" tabindex="0"`:''}><div class="wi">${pic(x.img,x.nombre,x.imgPos)}${st?`<span class="pill st-${st[0]}">${ico(st[2])} ${st[1]}</span>`:''}</div><div class="wb"><b>${esc(x.nombre||'Sin nombre')}</b>${preciosOf(x).some(q=>q.tienda||q.desc)||preciosOf(x).length>1?preciosHTML(x):fmtPrecio(x)?`<span class="pr">${esc(fmtPrecio(x))}</span>`:''}${tagsHTML(x)}${PRIN[x.prioridad]||descTxt(x)?`<span class="pris">${PRIN[x.prioridad]?`<span class="pri p-${x.prioridad}">${PRIN[x.prioridad]}</span>`:''}${descPill(x)}</span>`:''}${x.nota?`<p>${esc(x.nota)}</p>`:''}${dondeHTML(dondeOf(x,'deseos'))}${acts?`<div class="wa">${acts}</div>`:''}</div></article>`;}
+ return `<article class="wc" data-ank="i:${bid}|${iid}" ${ed?`draggable="true" data-dnd="${bid}|${iid}" data-act="item" data-b="${bid}" data-i="${iid}" role="button" tabindex="0"`:''}><div class="wi">${pic(x.img,x.nombre,x.imgPos)}${st?`<span class="pill st-${st[0]}">${ico(st[2])} ${st[1]}</span>`:''}</div><div class="wb"><b>${esc(x.nombre||'Sin nombre')}</b>${preciosOf(x).some(q=>q.tienda||q.desc)||preciosOf(x).length>1?preciosHTML(x):fmtPrecio(x)?`<span class="pr">${esc(fmtPrecio(x))}</span>`:''}${tagsHTML(x)}${PRIN[x.prioridad]||descTxt(x)?`<span class="pris">${PRIN[x.prioridad]?`<span class="pri p-${x.prioridad}">${PRIN[x.prioridad]}</span>`:''}${descPill(x)}</span>`:''}${x.nota?`<p>${esc(x.nota)}</p>`:''}${dondeHTML(dondeOf(x,'deseos'))}${acts?`<div class="wa">${acts}</div>`:''}</div></article>`;}
 
 /* ---------- groups ---------- */
 function vGrupos(){const gs=misGrupos();

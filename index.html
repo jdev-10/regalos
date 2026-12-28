@@ -41,6 +41,7 @@ img{max-width:100%;display:block}
 @keyframes mdn{0%,100%{transform:none}35%{transform:scale(1.018)}70%{transform:scale(.996)}}
 .md.nudge{animation:mdn .3s ease}
 @media(prefers-reduced-motion:reduce){.md.nudge{animation:none;outline:3px solid var(--acc);outline-offset:2px}}
+.nb[hidden]{display:none}
 </style>
 </head>
 <body>
@@ -576,6 +577,7 @@ body.gating .ch .nb,body.gating #fab,body.gating .sync{display:none}
 <button class="nb" data-act="go" data-v="home"><i class="ti ti-home" aria-hidden="true"></i><span>Inicio</span></button>
 <button class="nb" data-act="go" data-v="grupos"><i class="ti ti-shopping-cart" aria-hidden="true"></i><span>Grupos</span></button>
 <span class="sp"></span>
+<button class="nb" id="navEd" data-act="toggleEdit" hidden><i class="ti ti-pencil" aria-hidden="true"></i><span>Editar</span></button>
 <button class="nb" data-act="go" data-v="yo"><i class="ti ti-user" aria-hidden="true"></i><span>Mi perfil</span></button>
 <button type="button" id="sync" class="sync" hidden></button>
 <button class="nb ic" data-act="go" data-v="ajustes" aria-label="Ajustes" title="Ajustes"><i class="ti ti-settings" aria-hidden="true"></i></button>
