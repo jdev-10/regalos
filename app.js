@@ -1,4 +1,4 @@
-/* Regalos entre amigos · versión fa0d54fa2a */
+/* Regalos entre amigos · versión ad5f768376 */
 /* Regalos entre amigos · datos cifrados en GitHub.
    Todo se cifra y descifra dentro del dispositivo (AES-GCM 256). GitHub solo guarda datos ilegibles.
    - config.json (repositorio público): datos de acceso cifrados con la contraseña del grupo.
@@ -461,6 +461,8 @@ function fImg(id,l,r,pos,asp='1/1'){const s=src(r);
 const rowH=(cols,r)=>`<div class="rw">${cols.map(c=>`<input data-k="${c.k}" value="${esc(r[c.k])}" placeholder="${esc(c.ph)}" aria-label="${esc(c.ph)}" type="${c.type||'text'}">`).join('')}<button type="button" class="ib" data-rm aria-label="Quitar fila">${ico('ti-x')}</button></div>`;
 const rowsBox=(id,cols,data,add)=>`<div id="${id}" data-cols="${id}">${data.map(r=>rowH(cols,r)).join('')}</div><button type="button" class="b sm" data-addrow="${id}" style="justify-self:start">${ico('ti-plus')} ${add}</button>`;
 function wireRows(w,map){w.addEventListener('click',e=>{const a=e.target.closest('[data-addrow]');if(a&&map[a.dataset.addrow]){const id=a.dataset.addrow;$('#'+id,w).insertAdjacentHTML('beforeend',rowH(map[id],{}));const r=$$('#'+id+' .rw',w).at(-1);r&&$('input',r).focus();return;}const rm=e.target.closest('[data-rm]');if(rm&&rm.closest('[data-cols]'))rm.closest('.rw').remove();});}
+const VK='regalos.ventana';
+const rawRows=(w,id)=>$$('#'+id+' .rw',w).map(r=>Object.fromEntries($$('[data-k]',r).map(i=>[i.dataset.k,i.value]))).filter(o=>Object.values(o).some(v=>String(v).trim()));
 function readRows(w,id,urlKey){const out=[];for(const r of $$('#'+id+' .rw',w)){const o=Object.fromEntries($$('[data-k]',r).map(i=>[i.dataset.k,i.value.trim()]));if(!Object.values(o).some(Boolean))continue;if(urlKey){o[urlKey]=fixUrl(o[urlKey]);if(o[urlKey]&&!url(o[urlKey]))return {bad:true};}out.push(o);}return {rows:out};}
 const FOC='a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),summary,[tabindex]:not([tabindex="-1"])';
 function modal(o){
@@ -476,10 +478,16 @@ function modal(o){
   if(e.key==='Escape'){if(strict)nudge();else close();return;}
   if(e.key==='Tab'){const f=$$(FOC,w).filter(x=>!x.closest('[inert],[hidden]')&&x.getClientRects().length);if(!f.length){e.preventDefault();return;}
    const i=f.indexOf(document.activeElement);if(e.shiftKey){if(i<=0){e.preventDefault();f.at(-1).focus();}}else if(i<0||i===f.length-1){e.preventDefault();f[0].focus();}}};
- const close=()=>{w.remove();if(!$('.mo'))document.body.classList.remove('lock');document.removeEventListener('keydown',kd);try{lastF&&lastF.focus&&lastF.focus({preventScroll:true});}catch(e){}};
+ const close=()=>{if(w._dclean)w._dclean();w.remove();if(!$('.mo'))document.body.classList.remove('lock');document.removeEventListener('keydown',kd);try{lastF&&lastF.focus&&lastF.focus({preventScroll:true});}catch(e){}};
  const ask=()=>{if(!strict||!w._dirty){close();return;}
   modal({t:'¿Salir sin guardar?',body:`<p style="margin:0">Lo que cambiaste en esta ventana se va a perder.</p>`,ok:'Salir sin guardar',cancel:'Seguir editando',danger:true,onOk:()=>{close();}});};
  ['input','change','paste','drop'].forEach(ev=>w.addEventListener(ev,()=>{w._dirty=true;}));
+ w._loose=!strict;w._nudge=nudge;
+ /* draft of the open window: kept on this device while you type, so a reload (e.g. the phone closing the page in the background) doesn't lose it */
+ if(o.draft){let tm=0;const put=()=>{clearTimeout(tm);if(!w.isConnected||!w._dirty)return;try{localStorage.setItem(VK,JSON.stringify({...o.draft.meta,me:S.me,t:Date.now(),data:o.draft.get(w)}));}catch(e){}};
+  const sch=()=>{clearTimeout(tm);tm=setTimeout(put,700);};['input','change','paste','drop','click'].forEach(ev=>w.addEventListener(ev,sch));
+  const vh=()=>{if(document.visibilityState==='hidden')put();};document.addEventListener('visibilitychange',vh);addEventListener('pagehide',put);
+  w._dclean=()=>{clearTimeout(tm);document.removeEventListener('visibilitychange',vh);removeEventListener('pagehide',put);try{localStorage.removeItem(VK);}catch(e){}};}
  document.addEventListener('keydown',kd);
  w.addEventListener('click',e=>{
   const lb=e.target.closest('.lvb');if(lb&&!lb.dataset.act){const g=lb.closest('.lvp');$$('.lvb',g).forEach(x=>{x.classList.toggle('on',x===lb);x.setAttribute('aria-checked',String(x===lb));});g.dataset.v=lb.dataset.lv;g.dispatchEvent(new Event('change',{bubbles:true}));return;}
@@ -560,6 +568,21 @@ let dmT=0;
 function dmark(){clearTimeout(dmT);dmT=setTimeout(()=>{const c=dChanged(),el=$('#ebSt');if(el){el.textContent=c?'Hay cambios sin guardar.':'Sin cambios todavía.';el.classList.toggle('on',c);}keepDraft(c);},250);}
 function keepDraft(c){const d=S.d;if(!d)return;try{if(c){localStorage.setItem(DK(d.pid),JSON.stringify({t:Date.now(),p:d.p,secs:[...d.secs],bp:d.base.p,bs:[...d.base.secs]}));S.pend.add(d.pid);}else{localStorage.removeItem(DK(d.pid));S.pend.delete(d.pid);}}catch(e){}}
 function dropDraft(pid){try{localStorage.removeItem(DK(pid));}catch(e){}S.pend.delete(pid);}
+/* a ficha or tutorial window that was open when the page closed or reloaded comes back as it was */
+let vTry=0;
+function ventanaRestore(){let o=null;try{o=JSON.parse(localStorage.getItem(VK)||'null');}catch(e){}
+ const drop=()=>{try{localStorage.removeItem(VK);}catch(e){}};
+ if(!o||!o.data||!o.pid||Date.now()-(o.t||0)>7*864e5){if(o)drop();return;}
+ const later=()=>{if(++vTry<50)setTimeout(ventanaRestore,400);};
+ const p=S.perf.get(o.pid);
+ if(!S.ready.p||!p||!canEdit(p)||(o.me&&S.me&&o.me!==S.me)||$('.mo')){if(S.ready.p&&!p&&vTry>10){drop();return;}later();return;}
+ if(S.v.v!=='perfil'||S.v.id!==o.pid||(S.v.tab||'general')!==o.tab)go({v:'perfil',id:o.pid,tab:o.tab},true);
+ if(!S.edit)startEdit();
+ if(!S.edit){later();return;}
+ if(o.k==='item'){const L=listFor(o.bid);if(!L){if(S.sr[o.pid]&&vTry>20){drop();return;}later();return;}if(o.iid&&!L.items.some(x=>x.id===o.iid)){drop();return;}itemModal(o.bid,o.iid||undefined,o.data._pre,o.data);}
+ else if(o.k==='tut'){const T=bindTarget(o.bind);if(!T){later();return;}if(!T.arr()[o.i]){if(S.sr[o.pid]&&vTry>20){drop();return;}later();return;}tutModal(o.bind,o.i,o.data);}
+ else{drop();return;}
+ const m=$$('.mo').at(-1);if(m){m._dirty=true;toast('Recuperé lo que estabas escribiendo en esta ventana.',4500);}}
 function startEdit(){const p=S.perf.get(S.v.id);if(!p||!canEdit(p))return;let d=mkDraft(p.id),rec=false;
  try{const o=JSON.parse(localStorage.getItem(DK(p.id))||'null');if(o&&o.p&&Array.isArray(o.secs)){d={pid:p.id,p:{...o.p,id:p.id},secs:new Map(o.secs),base:{p:o.bp,secs:new Map(o.bs||[])}};rec=true;}}catch(e){}
  mergeLive(d);S.d=d;S.edit=true;S.hl=null;S.ico=false;S.tagIn=null;
@@ -629,9 +652,20 @@ function setProd(key,k,lv){const p0=PF(S.v.id);if(!p0)return;S.hl=lv?`P:${key}|$
  sec.prodOv=ov;delete sec.tiposOv;putSec(p0.id,sec);}
 
 /* ---------- navigation & render ---------- */
+/* browser history: each view gets its own entry, so the browser's back/forward buttons move between views */
+let hPop=false;
+const hSame=(a,b)=>JSON.stringify(a||null)===JSON.stringify(b||null);
+function hPush(){if(hPop)return;try{const st=history.state;if(st&&hSame(st.rv,S.v))return;if(st&&st.rv)history.replaceState({...st,y:scrollY},'');history.pushState({rv:S.v,y:0},'');}catch(e){}}
+function hRep(){try{history.replaceState({rv:S.v,y:scrollY},'');}catch(e){}}
+function onPop(e){const st=e.state,v=st&&st.rv;if(!v||!v.v)return;
+ const top=$$('.mo').at(-1);
+ if(top){try{history.pushState({rv:S.v,y:scrollY},'');}catch(x){}if(top._loose&&top._close)top._close();else if(top._nudge)top._nudge();return;}
+ hPop=true;try{if(v.v==='perfil'&&S.v.v==='perfil'&&v.id===S.v.id){S.v=v;S.hl=null;S.ico=false;S.tagIn=null;try{localStorage.setItem('regalos.v',JSON.stringify(v));}catch(x){}draw();}else go(v);}finally{hPop=false;}
+ if(!hSame(S.v,v)){try{history.pushState({rv:S.v,y:scrollY},'');}catch(x){}return;}
+ const y=+st.y||0;requestAnimationFrame(()=>scrollTo(0,y));}
 function go(v,force){const same=v.v==='perfil'&&S.v.v==='perfil'&&v.id===S.v.id;
  if(S.edit&&!same){if(!force&&S.d&&dChanged()){leaveGuard(()=>go(v,true));return;}endEdit();}
- S.hl=null;S.ico=false;S.tagIn=null;S.v=v;try{localStorage.setItem('regalos.v',JSON.stringify(v));}catch(e){}syncSubs();draw();scrollTo(0,0);}
+ S.hl=null;S.ico=false;S.tagIn=null;S.v=v;try{localStorage.setItem('regalos.v',JSON.stringify(v));}catch(e){}hPush();syncSubs();draw();scrollTo(0,0);}
 function yo(){if(!S.me||!S.perf.has(S.me)&&S.perf.size){quienModal();return;}if(S.perf.has(S.me))go({v:'perfil',id:S.me,tab:'general'});else perfilModal(null,false);}
 function quienAuto(){if(S.me&&S.perf.has(S.me))return;try{if(sessionStorage.getItem('regalos.quien'))return;}catch(e){}if(document.querySelector('.mo'))return;if(S.perf.size)quienModal(true);}
 function quienModal(auto){const L=[...S.perf.values()].sort(byName);
@@ -1063,14 +1097,15 @@ function colorModal(iid,pre){const L=listFor('c');if(!L)return;const old=iid?L.i
   onDel:()=>confirmar(`¿Quitar ${cName(old)}?`,'Se quita de tus colores.','Quitar',()=>{L.items.splice(L.items.indexOf(old),1);if(rk)normRanks(L.items);L.commit();})});}
 
 /* ---------- tutorials linked to store / theme links ---------- */
-function tutModal(bind,i){const T=bindTarget(bind);if(!T)return;const row=T.arr()[i];if(!row)return;
+function tutModal(bind,i,dd){const T=bindTarget(bind);if(!T)return;const row=T.arr()[i];if(!row)return;
  const old=tutOf(row),nm=row.nombre||(url(row.url)?plat(row.url).n:'este link');let sq=0;
  const mk=x=>({sub:(x&&x.sub)||'',desc:(x&&x.desc)||'',imgs:(x&&Array.isArray(x.imgs)?x.imgs:[]).filter(m=>m&&m.r).map(m=>({...m})),_id:++sq,_up:0});
- const st={pasos:old?old.pasos.map(mk):[mk()]};
+ const st={pasos:dd&&Array.isArray(dd.pasos)&&dd.pasos.length?dd.pasos.map(mk):old?old.pasos.map(mk):[mk()]};
  const imH=(x,k)=>`${x.imgs.map((m,j)=>`<span class="tuth"><img src="${esc(src(m.r))}" alt="Imagen ${j+1} del paso ${k+1}"><button type="button" class="x" data-timx="${j}" aria-label="Quitar imagen ${j+1} del paso ${k+1}">${ico('ti-x')}</button></span>`).join('')}${'<span class="tuth ld">Subiendo…</span>'.repeat(x._up)}${S.assets?`<label class="b sm">${ico('ti-photo-plus')} Agregar imagen<input type="file" accept="image/*" multiple hidden data-tfile></label>`:''}`;
  const stepH=(x,k,n)=>`<section class="tus1" data-k="${k}" aria-label="Paso ${k+1}"><div class="tush"><b>Paso ${k+1}</b><span class="sp"></span><button type="button" class="ib" data-tmv="-1" aria-label="Subir el paso ${k+1}"${k===0?' disabled':''}>${ico('ti-arrow-up')}</button><button type="button" class="ib" data-tmv="1" aria-label="Bajar el paso ${k+1}"${k===n-1?' disabled':''}>${ico('ti-arrow-down')}</button><button type="button" class="ib" data-tdel aria-label="Borrar el paso ${k+1}"${n===1?' disabled':''}>${ico('ti-trash')}</button></div><label class="f"><span>Subtítulo (opcional)</span><input data-tf="sub" value="${esc(x.sub)}" maxlength="90" placeholder="Ej. Busca el juego en la tienda"></label><label class="f"><span>Descripción del paso</span><textarea data-tf="desc" rows="3" placeholder="Explica qué hay que hacer en este paso.">${esc(x.desc)}</textarea></label><div class="f"><span>Imágenes (opcional)</span><small class="hint">Por ejemplo, capturas de pantalla. También puedes pegarlas con Ctrl+V mientras escribes en este paso, o arrastrarlas aquí. Tus amigos las verán de su tamaño real.</small><div class="tuim">${imH(x,k)}</div></div></section>`;
  modal({t:old?'Editar tutorial':'Nuevo tutorial',wide:true,ok:'Guardar tutorial',del:old?'Borrar tutorial':'',focus:'#tuTit',
-  body:`<p class="hint" style="margin:0 0 14px">Explica paso a paso cómo comprar o regalar en <b>${esc(nm)}</b>. Tus amigos lo abrirán con el ícono <b>?</b> que aparece junto al link.</p><label class="f"><span>Título del tutorial</span><input id="tuTit" maxlength="90" value="${esc(old?old.titulo:'')}" placeholder="Ej. Cómo regalarme un juego en Steam sin crear cuenta"></label><div class="tus" id="tuSteps"></div><button type="button" class="b addb tuadd" data-tadd>${ico('ti-plus')} Agregar paso</button>`,
+  body:`<p class="hint" style="margin:0 0 14px">Explica paso a paso cómo comprar o regalar en <b>${esc(nm)}</b>. Tus amigos lo abrirán con el ícono <b>?</b> que aparece junto al link.</p><label class="f"><span>Título del tutorial</span><input id="tuTit" maxlength="90" value="${esc(dd?dd.titulo||'':old?old.titulo:'')}" placeholder="Ej. Cómo regalarme un juego en Steam sin crear cuenta"></label><div class="tus" id="tuSteps"></div><button type="button" class="b addb tuadd" data-tadd>${ico('ti-plus')} Agregar paso</button>`,
+  draft:{meta:{k:'tut',pid:S.v.id,tab:S.v.tab||'general',bind,i},get:w=>{if(w._tsync)w._tsync();return {titulo:val(w,'tuTit'),pasos:st.pasos.map(x=>({sub:x.sub,desc:x.desc,imgs:x.imgs.map(m=>({...m}))}))};}},
   mount:w=>{const box=$('#tuSteps',w);
    const sync=()=>$$('.tus1',box).forEach(el=>{const x=st.pasos[+el.dataset.k];if(!x)return;x.sub=$('[data-tf=sub]',el).value;x.desc=$('[data-tf=desc]',el).value;});
    const all=()=>{box.innerHTML=st.pasos.map((x,k)=>stepH(x,k,st.pasos.length)).join('');};
@@ -1107,7 +1142,7 @@ function secModal(){const p=PF(S.v.id);if(!p)return;
   onOk:w=>{const t=PLANT.find(x=>x.k===($('input[name=tpl]:checked',w)||{}).value)||PLANT[0],tit=val(w,'sTit');if(!tit){err(w,'Escribe el título de la sección.');$('#sTit',w).focus();return false;}
    const l=secList(p.id),id=nid();
    putSec(p.id,{id,titulo:tit,icono:t.i,orden:(l.length?(l[l.length-1].orden||l.length):0)+1,prodOv:{},portada:'',color:'',desc:'',etiquetas:[],links:[],bloques:t.b.map(([tp,ti,ex])=>mkBlock(tp,ti,ex))});
-   S.v={...S.v,tab:id};draw();scrollTo(0,0);}});}
+   S.v={...S.v,tab:id};hPush();draw();scrollTo(0,0);}});}
 function blkModal(){const p=PF(S.v.id),sec=clone(curSec());if(!p||!sec)return;sec.bloques=sec.bloques||[];
  const body=`<div class="f"><span>Tipo de bloque</span><div class="tpl">${Object.entries(BL).map(([k,[n,i,d]],j)=>`<label class="opt tp"><input type="radio" name="bTip" value="${k}" ${j===0?'checked':''}>${ico(i)}<b>${n}</b><small>${d}</small></label>`).join('')}</div></div>`;
  modal({t:'Agregar bloque',body,ok:'Agregar',wide:true,focus:'#bTit',footRow:`<label class="f"><span>Título del bloque (opcional)</span><input id="bTit" placeholder="Ej. Personajes favoritos"></label>`,
@@ -1115,7 +1150,7 @@ function blkModal(){const p=PF(S.v.id),sec=clone(curSec());if(!p||!sec)return;se
 function fPrecio(id,x,noLbl){const p=precioOf(x)||{};let m=p.monto!=null?p.monto:(p.txt?parseFloat(p.txt.replace(/[^\d.]/g,'')):'');if(m!==''&&!Number.isFinite(m))m='';const mon=p.moneda||lastMon();
  return `<div class="f">${noLbl?'':'<span>Precio (opcional)</span>'}<small class="hint">En cualquier moneda; no se convierte.</small><div class="prow"><input id="${id}M" type="number" inputmode="decimal" min="0" step="any" value="${esc(m)}" placeholder="Ej. 250" aria-label="Precio"><select id="${id}C" aria-label="Moneda">${MON.map(([c,n])=>`<option value="${c}" ${c===mon?'selected':''}>${c} · ${n}</option>`).join('')}</select></div><div class="prow2"><label class="chk"><input type="checkbox" id="${id}A" ${p.aprox?'checked':''}> Aproximado (~)</label><label class="chk"><input type="checkbox" id="${id}E" ${p.envio?'checked':''}> + envío</label></div></div>`;}
 const prRow=p=>{p=p||{};const mon=p.moneda||lastMon();return `<div class="prw"><div class="prow"><input type="number" inputmode="decimal" min="0" step="any" data-pk="monto" value="${esc(p.monto!=null?p.monto:'')}" placeholder="Ej. 250" aria-label="Precio"><select data-pk="moneda" aria-label="Moneda">${MON.map(([c,n])=>`<option value="${c}" ${c===mon?'selected':''}>${c} · ${n}</option>`).join('')}</select><button type="button" class="ib" data-prx aria-label="Quitar este precio">${ico('ti-x')}</button></div><div class="prow3"><input data-pk="tienda" value="${esc(p.tienda||'')}" placeholder="Tienda (opcional)" aria-label="Tienda (opcional)" maxlength="60"><label class="pdi"><input type="number" inputmode="numeric" min="1" max="99" step="1" data-pk="desc" value="${p.desc?p.desc:''}" placeholder="0" aria-label="Descuento en porcentaje (opcional)"><span>% de descuento</span></label></div><div class="prow2"><label class="chk"><input type="checkbox" data-pk="aprox" ${p.aprox?'checked':''}> Aproximado (~)</label><label class="chk"><input type="checkbox" data-pk="envio" ${p.envio?'checked':''}> + envío</label></div></div>`;};
-function fPrecios(x,lbl){const l=preciosOf(x).map(p=>p.txt?{monto:parseFloat(p.txt.replace(/[^\d.]/g,''))||''}:p);
+function fPrecios(x,lbl){const l=Array.isArray(x._prRaw)?x._prRaw:preciosOf(x).map(p=>p.txt?{monto:parseFloat(p.txt.replace(/[^\d.]/g,''))||''}:p);
  return `<div class="f">${lbl?'<span>Precio (opcional)</span>':''}<small class="hint">Puedes poner varios: de distintas tiendas, o el normal y el de oferta. En cualquier moneda; no se convierte.</small><div class="prl2" id="prL">${(l.length?l:[{}]).map(prRow).join('')}</div><button type="button" class="b sm" id="prAdd" style="justify-self:start">${ico('ti-plus')} Agregar otro precio</button></div>
  <label class="f"><span>Etiqueta de descuento (opcional)</span><small class="hint">Para que tus amigos sepan que conviene buscarlo en oferta. Ej. 40% o "En las rebajas de Steam".</small><input id="fDesc" value="${esc(x.descuento||'')}" placeholder="Ej. 40%" maxlength="60"></label>`;}
 function wirePrecios(w){const L=$('#prL',w);if(!L)return;$('#prAdd',w).onclick=()=>{L.insertAdjacentHTML('beforeend',prRow({}));const r=$$('.prw',L).at(-1);$('[data-pk=monto]',r).focus();};
@@ -1129,7 +1164,7 @@ function readPrecios(w){const out=[];for(const r of $$('#prL .prw',w)){const g=k
  return {list:out};}
 function readPrecio(w,id){const el=$('#'+id+'M',w);if(!el)return undefined;const v=el.value.trim();if(!v)return el.validity&&el.validity.badInput?null:'';const m=Number(v);if(!Number.isFinite(m)||m<0)return null;const moneda=val(w,id+'C')||'MXN';try{localStorage.setItem('regalos.moneda',moneda);}catch(e){}return {monto:m,moneda,aprox:$('#'+id+'A',w).checked,envio:$('#'+id+'E',w).checked};}
 const fTags=()=>`<div class="f"><span>Categorías</span><small class="hint">¿Qué tipo de producto es? Así tus amigos lo relacionan con tus gustos de productos.</small><div class="tagbox"><span class="tagl" id="tgL"></span><button type="button" class="tagadd" id="tgAdd" aria-label="Agregar categoría" aria-expanded="false">${ico('ti-plus')}</button></div><div class="tagmenu" id="tgM" hidden><input id="tgQ" type="search" placeholder="Buscar o crear una categoría…" aria-label="Buscar categoría" autocomplete="off"><div class="tagopts" id="tgO"></div></div></div>`;
-function wireTags(w,p,cur){const L=$('#tgL',w),M=$('#tgM',w),Qi=$('#tgQ',w),O=$('#tgO',w),B=$('#tgAdd',w);if(!L||!p)return;w._tags=[...cur];w._new=[];
+function wireTags(w,p,cur,nw){const L=$('#tgL',w),M=$('#tgM',w),Qi=$('#tgQ',w),O=$('#tgO',w),B=$('#tgAdd',w);if(!L||!p)return;w._tags=[...cur];w._new=Array.isArray(nw)?nw.filter(e=>e&&e.k).map(e=>({...e})):[];
  const all=()=>[...prodAll(p),...w._new.map(e=>({k:e.k,n:e.n,i:'ti-sparkles'}))],info=k=>all().find(e=>e.k===k);
  const drawL=()=>{L.innerHTML=w._tags.map(k=>{const it=info(k);return it?`<span class="tag">${ico(it.i)} ${esc(it.n)}<button type="button" class="x" data-tx="${esc(k)}" aria-label="Quitar ${esc(it.n)}">${ico('ti-x')}</button></span>`:'';}).join('')||'<span class="mu" style="font-size:14px">Sin categorías</span>';};
  const drawO=()=>{const raw=Qi.value.trim(),q=norm(raw),l=all().filter(x=>!w._tags.includes(x.k)&&(!q||norm(x.n).includes(q))).slice(0,40),exact=all().some(x=>norm(x.n)===q);
@@ -1144,28 +1179,35 @@ function wireTags(w,p,cur){const L=$('#tgL',w),M=$('#tgM',w),Qi=$('#tgQ',w),O=$(
 function varModal(v,cb){const x=v||{};
  modal({t:v?'Editar versión específica':'Agregar versión específica',ok:v?'Guardar':'Agregar',body:`<p class="hint">Una marca, sabor, forma o edición exacta que prefieres.</p>${fImg('vImg','Foto (opcional)',x.img,x.imgPos,'1/1')}${fText('vNom','¿Qué es?',x.nombre,'Ej. Ositos sabor mango')}${fText('vDet','Detalles (opcional)',x.detalle,'Marca, sabor, forma, tamaño…')}${fPrecio('vPr',x)}${fText('vLug','Dónde lo encuentran (opcional)',x.lugar,'Ej. La dulcería del centro')}${fText('vUrl','Link (opcional)',x.url,'https://…','url')}`,
   onOk:w=>{const n=val(w,'vNom'),img=imgVal(w,'vImg'),u=fixUrl(val(w,'vUrl'));if(!n&&!img){err(w,'Escribe qué es o agrega una foto.');return false;}if(u&&!url(u)){err(w,'El link debe empezar con https://');return false;}const pr=readPrecio(w,'vPr');if(pr===null){err(w,'Escribe el precio solo con números.');return false;}cb({id:x.id||nid(),nombre:n,img,imgPos:posVal(w,'vImg'),detalle:val(w,'vDet'),lugar:val(w,'vLug'),url:u,precio:pr||''});}});}
-function itemModal(bid,iid,pre){const L=listFor(bid);if(!L)return;const b=L.b,old=iid?L.items.find(x=>x.id===iid):null;if(iid&&!old)return;const x=old||{};
+function itemModal(bid,iid,pre,dd){const L=listFor(bid);if(!L)return;const b=L.b,old=iid?L.items.find(x=>x.id===iid):null;if(iid&&!old)return;const x=old||{},xv=dd?{...x,...dd}:x;
  const T=b.tipo,tier=T==='tier',rk=tier&&b.modo==='ranking',ficha=tier||T==='galeria',mot=bid==='m';if(rk)normRanks(L.items);
  const mx=rk?maxRank(L.items):0,ph=mot?'Ej. Zorros, fresas, estrellas…':T==='galeria'?'Título de la película, serie, álbum o playlist…':tier?'Personaje, artista, sabor, aroma…':'Ej. Llavero de su personaje favorito';
- const no0=tier&&x.nivel==='nomegusta',asp=T==='galeria'?'2/3':'1/1';
- let body=fImg('fImg',T==='galeria'?'Portada o foto':'Foto',x.img,x.imgPos,asp)+fText('fNom','Nombre',x.nombre,ph);
- if(ficha){body+=fText('fDe','Pertenece a (opcional)',x.de,T==='galeria'?'Ej. saga, estudio, director o artista':'Ej. artista, serie, película o videojuego','text','Por ejemplo, el artista de una canción o la serie de un personaje.');
-  body+=`<details class="f"${x.imgH||(x.fotos||[]).length?' open':''}><summary>Más imágenes</summary>${fImg('fImgH','Imagen horizontal (opcional)',x.imgH,x.imgHPos,'16/9')}<small class="hint" style="margin-top:-8px">Se ve al abrir la ficha y en la vista rápida. Si no pones una, se usa la principal.</small><div class="f"><span>Más imágenes para el slideshow</span><small class="hint">Capturas, escenas o fotos extra (hasta 8). Súbelas, arrástralas aquí, o haz clic en el recuadro y pégalas con Ctrl+V.</small><div class="glr" id="fGal" tabindex="0" aria-label="Más imágenes"></div></div></details>`;}
- const pr0=/^r(\d+)$/.exec(pre||''),rk0=old?(no0?'no':String(x.rank||'new')):pre==='nomegusta'?'no':pr0&&+pr0[1]<=mx?pr0[1]:'new',lv0=old?lvOf(x):LV.includes(pre)?pre:'encanta';
+ const no0=tier&&xv.nivel==='nomegusta',asp=T==='galeria'?'2/3':'1/1';
+ let body=fImg('fImg',T==='galeria'?'Portada o foto':'Foto',xv.img,xv.imgPos,asp)+fText('fNom','Nombre',xv.nombre,ph);
+ if(ficha){body+=fText('fDe','Pertenece a (opcional)',xv.de,T==='galeria'?'Ej. saga, estudio, director o artista':'Ej. artista, serie, película o videojuego','text','Por ejemplo, el artista de una canción o la serie de un personaje.');
+  body+=`<details class="f"${xv.imgH||(xv.fotos||[]).length?' open':''}><summary>Más imágenes</summary>${fImg('fImgH','Imagen horizontal (opcional)',xv.imgH,xv.imgHPos,'16/9')}<small class="hint" style="margin-top:-8px">Se ve al abrir la ficha y en la vista rápida. Si no pones una, se usa la principal.</small><div class="f"><span>Más imágenes para el slideshow</span><small class="hint">Capturas, escenas o fotos extra (hasta 8). Súbelas, arrástralas aquí, o haz clic en el recuadro y pégalas con Ctrl+V.</small><div class="glr" id="fGal" tabindex="0" aria-label="Más imágenes"></div></div></details>`;}
+ let pr0=/^r(\d+)$/.exec(pre||''),rk0=old?(no0?'no':String(xv.rank||'new')):pre==='nomegusta'?'no':pr0&&+pr0[1]<=mx?pr0[1]:'new',lv0=old?lvOf(xv):LV.includes(pre)?pre:'encanta';
  if(tier)body+=rk?`<div class="f"><span>Lugar</span><small class="hint">Varios pueden compartir el mismo lugar.</small>${rankPick('fLv',mx,rk0)}</div>`:`<div class="f"><span>Nivel</span>${lvPick('fLv',lv0)}</div>`;
  if(!mot)body+=fTags();
- if(T==='deseos')body+=fText('fUrl','Link de la tienda (opcional)',x.link,'https://…','url','La página donde se puede comprar.')+fPrecios(x,true)+fSel('fPri','Prioridad',[['','Sin prioridad'],...PRI],x.prioridad||'')+fArea('fNota','Nota (opcional)',x.nota,'Color, modelo, talla…',2);
- if(ficha){body+=`<label class="f"><span id="fPorL">${no0||(!old&&pre==='nomegusta')?'¿Por qué no me gusta?':'¿Por qué me gusta?'}</span><textarea id="fNota" rows="2" placeholder="Opcional">${esc(x.nota)}</textarea></label><label class="f" id="fPerW"${no0||(!old&&pre==='nomegusta')?' hidden':''}><span>¿Hay algo que no me convence?</span><small class="hint">Si hay algo, escríbelo; si no, déjalo vacío.</small><textarea id="fPer" rows="2" placeholder="Opcional">${esc(x.peros)}</textarea></label>`;
-  if(!mot)body+=`<details class="f"${preciosOf(x).length||x.descuento?' open':''}><summary>Precio y descuento</summary>${fPrecios(x)}</details>`;
-  const ls=linksOf(x);body+=`<details class="f"${ls.length?' open':''}><summary>Para conocerlo mejor</summary><p class="hint" style="margin:0">Links a su canal, música, redes o videos (Spotify, YouTube, Instagram…). No son para comprar: sirven para que tus amigos conozcan lo que te gusta.</p>${rowsBox('rL',LCOLS,ls.length?ls:[{}],'Agregar link')}</details>`;}
- {const dn=dondeOf(x,T);body+=`<details class="f"${dn.length?' open':''}><summary>Dónde comprarlo</summary><p class="hint" style="margin:0">Tiendas en línea o físicas. Pon el link, o describe el lugar si no tiene página.</p>${rowsBox('rD',DCOLS,dn.length?dn:[{}],'Agregar lugar')}</details>`;}
- if(ficha)body+=`<details class="f"${(x.vars||[]).length?' open':''}><summary>Versiones específicas</summary><p class="hint" style="margin:0">Si prefieres una marca, sabor, forma o edición exacta, agrégala aquí. Ej. en "Gomitas": ositos sabor mango de la marca X.</p><div class="vlist" id="vL"></div><button type="button" class="b sm" id="vAdd" style="justify-self:start">${ico('ti-plus')} Agregar versión</button></details>`;
+ if(T==='deseos')body+=fText('fUrl','Link de la tienda (opcional)',xv.link,'https://…','url','La página donde se puede comprar.')+fPrecios(xv,true)+fSel('fPri','Prioridad',[['','Sin prioridad'],...PRI],xv.prioridad||'')+fArea('fNota','Nota (opcional)',xv.nota,'Color, modelo, talla…',2);
+ if(ficha){body+=`<label class="f"><span id="fPorL">${no0||(!old&&pre==='nomegusta')?'¿Por qué no me gusta?':'¿Por qué me gusta?'}</span><textarea id="fNota" rows="2" placeholder="Opcional">${esc(xv.nota)}</textarea></label><label class="f" id="fPerW"${no0||(!old&&pre==='nomegusta')?' hidden':''}><span>¿Hay algo que no me convence?</span><small class="hint">Si hay algo, escríbelo; si no, déjalo vacío.</small><textarea id="fPer" rows="2" placeholder="Opcional">${esc(xv.peros)}</textarea></label>`;
+  if(!mot)body+=`<details class="f"${(xv._prRaw||[]).length||preciosOf(xv).length||xv.descuento?' open':''}><summary>Precio y descuento</summary>${fPrecios(xv)}</details>`;
+  const ls=xv._lRaw||linksOf(xv);body+=`<details class="f"${ls.length?' open':''}><summary>Para conocerlo mejor</summary><p class="hint" style="margin:0">Links a su canal, música, redes o videos (Spotify, YouTube, Instagram…). No son para comprar: sirven para que tus amigos conozcan lo que te gusta.</p>${rowsBox('rL',LCOLS,ls.length?ls:[{}],'Agregar link')}</details>`;}
+ {const dn=xv._dRaw||dondeOf(xv,T);body+=`<details class="f"${dn.length?' open':''}><summary>Dónde comprarlo</summary><p class="hint" style="margin:0">Tiendas en línea o físicas. Pon el link, o describe el lugar si no tiene página.</p>${rowsBox('rD',DCOLS,dn.length?dn:[{}],'Agregar lugar')}</details>`;}
+ if(ficha)body+=`<details class="f"${(xv.vars||[]).length?' open':''}><summary>Versiones específicas</summary><p class="hint" style="margin:0">Si prefieres una marca, sabor, forma o edición exacta, agrégala aquí. Ej. en "Gomitas": ositos sabor mango de la marca X.</p><div class="vlist" id="vL"></div><button type="button" class="b sm" id="vAdd" style="justify-self:start">${ico('ti-plus')} Agregar versión</button></details>`;
  if(old)body+=`<div class="row" style="margin:0"><button type="button" class="b sm" data-mv="-1">${ico('ti-arrow-left')} Mover antes</button><button type="button" class="b sm" data-mv="1">Mover después ${ico('ti-arrow-right')}</button></div>`;
  modal({t:old?'Editar':'Agregar a '+(b.titulo||BL[T][0]),body,del:old?'Eliminar':'',ok:old?'Guardar':'Agregar',
-  mount:w=>{wireRows(w,{rL:LCOLS,rD:DCOLS});if(!mot)wireTags(w,PF(S.v.id),x.cats||[]);wirePrecios(w);if(ficha)wireGal(w,x.fotos||[]);
+  draft:{meta:{k:'item',pid:S.v.id,tab:S.v.tab||'general',bid,iid:iid||null},get:w=>{const d={nombre:val(w,'fNom'),img:imgVal(w,'fImg'),imgPos:posVal(w,'fImg')};
+   if(tier){const v=$('#fLv',w).dataset.v;if(rk){if(v==='no'){d.nivel='nomegusta';d.rank=0;}else{d.nivel=x.nivel&&x.nivel!=='nomegusta'?x.nivel:'sinpref';d.rank=v==='new'?0:+v;}d._pre=v==='no'?'nomegusta':v==='new'?'':'r'+v;}else{d.nivel=v;d._pre=v;}}
+   if(T==='deseos'){d.link=val(w,'fUrl');d.prioridad=val(w,'fPri');d.nota=val(w,'fNota');}
+   if($('#prL',w)){d._prRaw=$$('#prL .prw',w).map(r=>{const g=k=>$(`[data-pk="${k}"]`,r);return {monto:g('monto').value.trim(),moneda:g('moneda').value,tienda:g('tienda').value,desc:g('desc').value,aprox:g('aprox').checked,envio:g('envio').checked};}).filter(p=>p.monto||String(p.tienda).trim()||String(p.desc).trim());d.descuento=val(w,'fDesc');}
+   if(w._tags){d.cats=[...w._tags];d._new=w._new||[];}
+   if(ficha){d.de=val(w,'fDe');d.imgH=imgVal(w,'fImgH');d.imgHPos=posVal(w,'fImgH');d.fotos=(w._gal||[]).map(f=>({img:f.img}));d.nota=val(w,'fNota');d.peros=val(w,'fPer');d._lRaw=rawRows(w,'rL');d.vars=w._vars||[];}
+   d._dRaw=rawRows(w,'rD');return d;}},
+  mount:w=>{wireRows(w,{rL:LCOLS,rD:DCOLS});if(!mot)wireTags(w,PF(S.v.id),xv.cats||[],xv._new);wirePrecios(w);if(ficha)wireGal(w,xv.fotos||[]);
    $$('[data-mv]',w).forEach(bt=>bt.onclick=()=>{const i=L.items.indexOf(old),j=i+ +bt.dataset.mv;if(i<0||j<0||j>=L.items.length)return;[L.items[i],L.items[j]]=[L.items[j],L.items[i]];L.commit();toast('Movido');});
    const lv=$('#fLv',w);if(lv)lv.addEventListener('change',()=>{const no=lv.dataset.v==='no'||lv.dataset.v==='nomegusta';const l=$('#fPorL',w);if(l)l.textContent=no?'¿Por qué no me gusta?':'¿Por qué me gusta?';const pw=$('#fPerW',w);if(pw)pw.hidden=no;});
-   if(ficha){w._vars=clone(x.vars||[]);const vl=$('#vL',w);
+   if(ficha){w._vars=clone(xv.vars||[]);const vl=$('#vL',w);
     const dv=()=>{vl.innerHTML=w._vars.map((v,i)=>`<div class="vrow"><span class="vim">${src(v.img)?imgTag(v.img,v.imgPos):ico('ti-photo')}</span><span style="flex:1"><b>${esc(v.nombre||'Sin nombre')}</b>${v.detalle||fmtPrecio(v)?`<small class="mu" style="display:block">${esc([v.detalle,fmtPrecio(v)].filter(Boolean).join(' · '))}</small>`:''}</span><button type="button" class="ib" data-ve="${i}" aria-label="Editar">${ico('ti-pencil')}</button><button type="button" class="ib" data-vd="${i}" aria-label="Quitar">${ico('ti-x')}</button></div>`).join('');};
     dv();$('#vAdd',w).onclick=()=>varModal(null,v=>{w._vars.push(v);dv();});
     vl.addEventListener('click',e=>{const ed=e.target.closest('[data-ve]'),dl=e.target.closest('[data-vd]');if(ed){const i=+ed.dataset.ve;varModal(w._vars[i],v=>{w._vars[i]=v;dv();});}if(dl){w._vars.splice(+dl.dataset.vd,1);dv();}});}},
@@ -1265,7 +1307,7 @@ const A={
  go:e=>{const v=e.dataset.v;if(v==='yo')yo();else go({v});},
  verPerfil:e=>go({v:'perfil',id:e.dataset.id,tab:'general'}),
  verGrupo:e=>go({v:'grupo',id:e.dataset.id}),
- tab:e=>{S.v={...S.v,tab:e.dataset.t};S.hl=null;S.ico=false;S.tagIn=null;try{localStorage.setItem('regalos.v',JSON.stringify(S.v));}catch(x){}draw();},
+ tab:e=>{S.v={...S.v,tab:e.dataset.t};S.hl=null;S.ico=false;S.tagIn=null;try{localStorage.setItem('regalos.v',JSON.stringify(S.v));}catch(x){}hPush();draw();},
  toggleEdit:()=>{if(!S.edit)startEdit();},resume:()=>startEdit(),
  saveEdit:()=>commitDraft(),cancelEdit:()=>cancelEdit(),
  dropPend:()=>confirmar('¿Descartar esos cambios?','Los cambios que no guardaste la última vez se van a perder.','Descartar',()=>{dropDraft(S.v.id);draw();}),
@@ -1295,7 +1337,7 @@ const A={
  setColor:e=>applyBind(e.dataset.b,e.dataset.c,false),
  crop:e=>heroCrop(e.dataset.w),imgDel:e=>heroImgDel(e.dataset.w),
  secMv:e=>secMove(S.v.id,S.v.tab,+e.dataset.d),
- secDel:()=>{const s=curSec();if(!s)return;confirmar(`¿Borrar la sección "${s.titulo}"?`,'Se borra con todo su contenido cuando guardes los cambios.','Borrar sección',()=>{delSec(S.v.id,s.id);S.v={...S.v,tab:'general'};render();});},
+ secDel:()=>{const s=curSec();if(!s)return;confirmar(`¿Borrar la sección "${s.titulo}"?`,'Se borra con todo su contenido cuando guardes los cambios.','Borrar sección',()=>{delSec(S.v.id,s.id);S.v={...S.v,tab:'general'};hRep();render();});},
  vincular:()=>{if(S.d&&dChanged()){toast('Primero guarda tus cambios.');return;}vincular(S.v.id);},
  borrarPerfil:()=>{const p=S.perf.get(S.v.id);if(!p)return;confirmar(`¿Borrar el perfil de ${p.nombre}?`,'Se borran su perfil, sus secciones y los grupos de su cumpleaños. No se puede deshacer.','Borrar perfil',()=>borrarPerfil(p.id));},
  nuevoGrupo:()=>grupoModal(null),editGrupo:()=>grupoModal(S.v.id),abrirGrupo:()=>abrirGrupoModal(),claveGrupo:()=>claveGrupoModal(S.v.id),
@@ -1376,7 +1418,8 @@ async function start(){
  sub('pal',db.collection('paleta'),s=>{S.pal=mapFrom(s,'paleta/',S.pal);if(S.pal.changed&&S.v.v==='ajustes')render();});
  sub('m',db.collection('marcas'),s=>{S.marcas=mapFrom(s,'marcas/',S.marcas);if(S.marcas.changed)render();});
  RT.onImg=()=>{render();$$('img[data-ref]:not([src])').forEach(im=>{const u=src(im.dataset.ref);if(u)im.src=u;});};RT.onStatus=syncChip;RT.onGone=(gid,why)=>{if(S.v.v==='grupo'&&S.v.id===gid)go({v:'grupos'});toast(why==='clave'?'Cambiaron la contraseña de un grupo. Pídela para volver a abrirlo.':'Un grupo que tenías abierto ya no existe.',6000);};
- syncChip(RT.status());syncSubs();render();setTimeout(quienAuto,1200);}
+ syncChip(RT.status());syncSubs();render();setTimeout(quienAuto,1200);
+ try{history.scrollRestoration='manual';history.replaceState({rv:S.v,y:0},'');}catch(e){}addEventListener('popstate',onPop);setTimeout(ventanaRestore,600);}
 window.__regalosStart=start;
 })();
 
