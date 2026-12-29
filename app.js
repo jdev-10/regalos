@@ -1,4 +1,4 @@
-/* Regalos entre amigos · versión 78548f6566 */
+/* Regalos entre amigos · versión 9d7f23af18 */
 /* Regalos entre amigos · datos cifrados en GitHub.
    Todo se cifra y descifra dentro del dispositivo (AES-GCM 256). GitHub solo guarda datos ilegibles.
    - config.json (repositorio público): datos de acceso cifrados con la contraseña del grupo.
@@ -329,7 +329,7 @@ const F={};
 const PLANT=[
  {k:'fan',n:'Fan de…',i:'ti-star',d:['colores','motivos','tipos','tallas'],b:[['tier','Mis favoritos'],['deseos','Mercancía que quiero']]},
  {k:'cine',n:'Cine y series',i:'ti-movie',d:['colores','tipos'],b:[['galeria','Películas favoritas'],['galeria','Series favoritas'],['deseos','Mercancía que quiero']]},
- {k:'musica',n:'Música',i:'ti-music',d:['tipos','colores'],b:[['tier','Artistas'],['galeria','Álbumes favoritos'],['galeria','Para escuchar'],['deseos','Lo que quiero']]},
+ {k:'musica',n:'Música',i:'ti-music',d:['tipos','colores'],b:[['tier','Artistas'],['galeria','Álbumes favoritos',{portada:'cuadrada'}],['galeria','Para escuchar',{portada:'cuadrada',vista:'lista'}],['deseos','Lo que quiero']]},
  {k:'juegos',n:'Videojuegos',i:'ti-device-gamepad-2',d:['tipos'],b:[['galeria','Juegos favoritos'],['deseos','Juegos que quiero']]},
  {k:'animales',n:'Animales',i:'ti-paw',d:['colores','motivos','tipos'],b:[['tier','Animales favoritos'],['deseos','Lo que quiero']]},
  {k:'ropa',n:'Ropa y accesorios',i:'ti-shirt',d:['tallas','colores','motivos','tipos'],b:[['deseos','Lo que quiero'],['notas','Estilo que me gusta']]},
@@ -345,13 +345,13 @@ const TALLAS=['Playera','Sudadera','Pantalón','Short','Vestido','Falda','Chamar
 const ALC=[['comida','Comida','ti-apple'],['piel','Piel y maquillaje','ti-brush'],['materiales','Materiales','ti-box'],['otros','Otros','ti-alert-triangle']];
 const PRI=[['alta','Prioridad alta'],['media','Prioridad media'],['baja','Prioridad baja']],PRIN=Object.fromEntries(PRI);
 const MON=[['MXN','Peso mexicano'],['USD','Dólar estadounidense'],['EUR','Euro'],['GBP','Libra esterlina'],['CAD','Dólar canadiense'],['JPY','Yen japonés'],['KRW','Won coreano'],['CNY','Yuan chino'],['TWD','Dólar taiwanés'],['HKD','Dólar de Hong Kong'],['AUD','Dólar australiano'],['COP','Peso colombiano'],['ARS','Peso argentino'],['CLP','Peso chileno'],['PEN','Sol peruano'],['BRL','Real brasileño']];
-const IMGK=new Set(['img','foto','portada','r','imgH']);
+const IMGK=new Set(['img','foto','portada','r','imgH','favicon']);
 const DEF='#d92f48';
 const SWC=['','#e53935','#f06292','#fb8c00','#fdd835','#43a047','#26c6da','#1e88e5','#1a237e','#8e24aa','#6d4c41','#111111'];
 const LCOLS=[{k:'url',ph:'https://open.spotify.com/…',type:'url'},{k:'nombre',ph:'Nombre (opcional)'}];
 const DCOLS=[{k:'texto',ph:'Ej. Dulcería del centro, la de toldo verde'},{k:'url',ph:'Link (opcional)',type:'url'}];
 
-const S={db:null,user:null,assets:null,dl:null,me:null,owner:false,write:false,perf:new Map(),secs:{},sr:{},grupos:new Map(),cart:new Map(),pal:new Map(),marcas:new Map(),ready:{p:0,g:0,c:0},slow:false,err:'',v:{v:'home'},edit:false,d:null,saving:false,pend:new Set(),dk:new Set(),ico:false,tagIn:null,cat:{lvl:'encanta',q:''},catHide:{},hl:null};
+const S={db:null,user:null,assets:null,dl:null,me:null,owner:false,write:false,aj:new Map(),perf:new Map(),secs:{},sr:{},grupos:new Map(),cart:new Map(),pal:new Map(),marcas:new Map(),ready:{p:0,g:0,c:0},slow:false,err:'',v:{v:'home'},edit:false,d:null,saving:false,pend:new Set(),dk:new Set(),ico:false,tagIn:null,cat:{lvl:'encanta',q:''},catHide:{},hl:null};
 const subs={},dirty=new Set(),Q={};
 
 /* ---------- helpers ---------- */
@@ -414,7 +414,8 @@ function tagsHTML(x){const t=x.cats||[];if(!t.length)return '';const p=PF(S.v.id
 const linksOf=x=>(x.links||[]).filter(l=>url(l.url));
 const dondeOf=(x,T)=>x.donde&&x.donde.length?x.donde.filter(d=>d.texto||url(d.url)):(T!=='deseos'&&url(x.link)?[{url:x.link,texto:''}]:[]);
 const heroLinks=sec=>[...(Array.isArray(sec.links)?sec.links:[]),...(sec.bloques||[]).filter(b=>b.tipo==='links').flatMap(b=>(b.items||[]).map(x=>({url:x.url||'',nombre:x.nombre||''})))];
-function vistaOf(pid,b){let v=null;try{v=localStorage.getItem(`regalos.vista.${pid}.${b.id}`);}catch(e){}return v==='fichas'||v==='mosaico'?v:(b.vista==='fichas'?'fichas':'mosaico');}
+const VIS=['mosaico','fichas','lista'];
+function vistaOf(pid,b){let v=null;try{v=localStorage.getItem(`regalos.vista.${pid}.${b.id}`);}catch(e){}return VIS.includes(v)?v:(VIS.includes(b.vista)?b.vista:'mosaico');}
 function getB(bid){const p=PF(S.v.id);if(!p)return null;if(bid==='m')return p.motivos?{...p.motivos,id:'m',tipo:'tier'}:null;const s=curSec();return s?(s.bloques||[]).find(x=>x.id===bid):null;}
 function colorNotes(it){const out=[],same=(a,b)=>a.hex.toLowerCase()===b.hex.toLowerCase()||(!!a.nombre&&String(a.nombre).toLowerCase()===String(b.nombre||'').toLowerCase());
  const sg=it.filter(x=>partes(x).length===1),cb=it.filter(x=>partes(x).length>1);
@@ -747,13 +748,17 @@ function slidesHTML(x,full){const rs=slideRefs(x),n=rs.length;if(!n)return '';co
  const hc=isRef(x.imgH)&&!x.imgHFull;
  return `<div class="vimg sld${full?' full':''}" data-n="${n}" data-i="0"${n>1?` role="group" aria-roledescription="carrusel" aria-label="Imágenes de ${esc(x.nombre||'este elemento')}"`:''}><div class="sldt">${rs.map((r,i)=>`<div class="sl"${n>1?` aria-label="Imagen ${i+1} de ${n}"`:''}>${im(r,'slbg','')}${i===0&&hc?`<div class="slcr">${im(r,'slcv',esc(x.nombre||''),imgSty(x.imgHPos))}</div>`:im(r,'slfg',i?'':esc(x.nombre||''))}</div>`).join('')}</div>${n>1&&full?`<button type="button" class="slb p" data-sl="-1" aria-label="Imagen anterior">${ico('ti-chevron-left')}</button><button type="button" class="slb n" data-sl="1" aria-label="Imagen siguiente">${ico('ti-chevron-right')}</button>`:''}${n>1?'<div class="sldots" aria-hidden="true"></div>':''}</div>`;}
 function slideGo(el,i){const n=+el.dataset.n;if(!n)return;i=((i%n)+n)%n;el.dataset.i=i;$('.sldt',el).style.transform=`translateX(${-i*100}%)`;$$('.sl',el).forEach((s,k)=>s.toggleAttribute('inert',k!==i));
- const d=$('.sldots',el);if(d){const m=Math.min(5,n),st=Math.max(0,Math.min(i-2,n-m));d.innerHTML=Array.from({length:m},(_,k)=>{const j=st+k,edge=(k===0&&st>0)||(k===m-1&&st+m<n);return `<i class="${j===i?'on':''}${edge?' sm':''}"></i>`;}).join('');}}
+ /* dots: one per image on a strip; the white dot slides over them, and with more than 5 the strip slides so the white one stays in the middle */
+ const d=$('.sldots',el);if(!d)return;const m=Math.min(5,n),P=13,st=Math.max(0,Math.min(i-2,n-m));
+ if(!$('.sdt',d))d.innerHTML=`<span class="sdw" style="width:${m*P-6}px"><span class="sdt">${'<i></i>'.repeat(n)}<b class="sdo"></b></span></span>`;
+ $('.sdt',d).style.transform=`translateX(${-st*P}px)`;$('.sdo',d).style.transform=`translateX(${i*P}px)`;
+ $$('.sdt i',d).forEach((e,j)=>{const k=j-st;e.className=k<0||k>=m?'out':(k===0&&st>0)||(k===m-1&&st+m<n)?'sm':'';});}
 function wireSlides(w){const el=$('.sld',w);if(!el)return;slideGo(el,0);if(+el.dataset.n<2)return;
  el.addEventListener('click',e=>{const b=e.target.closest('[data-sl]');if(!b)return;e.stopPropagation();slideGo(el,+el.dataset.i+ +b.dataset.sl);});
  let x0=null;el.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;},{passive:true});el.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40)slideGo(el,+el.dataset.i+(dx<0?1:-1));});
  w.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select'))return;if(e.key==='ArrowRight'){slideGo(el,+el.dataset.i+1);e.preventDefault();}if(e.key==='ArrowLeft'){slideGo(el,+el.dataset.i-1);e.preventDefault();}});}
 function fichaFull(b,x,inModal){return `${slidesHTML(x,!!inModal)}<div class="fxh"><b>${esc(x.nombre||'Sin nombre')}</b>${lvPill(b,x)}</div>${fichaBody(b,x)||'<p class="mu" style="margin:6px 0 0;font-size:14px">Sin más detalles todavía.</p>'}`;}
-function fichasHTML(b,items,ed){const bid=esc(b.id),gal=b.tipo==='galeria';
+function fichasHTML(b,items,ed){const bid=esc(b.id),gal=b.tipo==='galeria'&&!sqOf(b);
  const card=x=>`<article class="fx" ${ed?`draggable="true" data-dnd="${bid}|${esc(x.id)}" data-act="item" data-b="${bid}" data-i="${esc(x.id)}" role="button" tabindex="0"`:`data-act="ver" data-b="${bid}" data-i="${esc(x.id)}"`}><div class="fxi${gal?' g':''}">${src(x.img)?imgTag(x.img,x.imgPos):(gal?ico('ti-photo'):`<b>${ini(x.nombre)}</b>`)}${ed?'':stBadge(S.v.id,(S.v.tab||'general')+':'+x.id,x)}</div><div><div class="fxh"><b>${esc(x.nombre||'Sin nombre')}</b></div>${fichaBody(b,x)}</div></article>`;
  const add=ed?`<button class="addt fxadd" data-act="item" data-b="${bid}">${ico('ti-plus')}<span>Agregar</span></button>`:'';
  if(gal)return `<div class="fxg" data-drop="${bid}|g">${items.map(card).join('')}${add}</div>`;
@@ -800,10 +805,10 @@ function vPerfil(){
  let tab=S.v.tab||'general',sec=tab==='general'?null:(sm&&sm.get(tab))||null;
  if(tab!=='general'&&!sec&&(S.sr[p.id]||ed))tab='general';
  const isG=tab==='general',fav=accentOf(p);let bg=fav,img=null,pos=null;
- if(isG)bg=hexOk(p.fondo)?p.fondo:fav;
+ if(isG){bg=hexOk(p.fondo)?p.fondo:fav;if(src(p.portada)){img=p.portada;pos=p.portadaPos;}}
  else if(sec){bg=hexOk(sec.color)?sec.color:fav;if(src(sec.portada)){img=sec.portada;pos=sec.portadaPos;}}
  const ink=img?'#ffffff':inkOn(bg),inv=img?'#1c1921':bg,dk=ink==='#ffffff';
- const tabs=`<nav class="ptabs" aria-label="Secciones"><div class="ptl" data-ks="tabs"><button class="ptab${isG?' on':''}" data-act="tab" data-t="general"${isG?' aria-current="page"':''}>${avatar(p,'pav')} ${esc(p.nombre||'Perfil')}</button>${secs.map(s=>`<button class="ptab${tab===s.id?' on':''}" data-act="tab" data-t="${esc(s.id)}"${tab===s.id?' aria-current="page"':''}>${ico(s.icono||'ti-star')} ${esc(s.titulo||'Sin título')}</button>`).join('')}${ed?`<button class="ptab add" data-act="nuevaSec">${ico('ti-plus')} Nueva sección</button>`:''}</div><div class="pta">${!mine&&S.write&&S.me&&!ed?`<button class="ptab" data-act="planear" data-id="${esc(p.id)}">${ico('ti-shopping-cart')} Planear regalo</button>`:''}${can&&!ed?`<button class="ptab" data-act="toggleEdit">${ico('ti-pencil')} ${mine?'Editar mi perfil':'Editar'}</button>`:''}</div></nav>`;
+ const tabs=`<nav class="ptabs" aria-label="Secciones"><div class="ptl" data-ks="tabs"><button class="ptab${isG?' on':''}" data-act="tab" data-t="general"${isG?' aria-current="page"':''}>${avatar(p,'pav')} ${esc(p.nombre||'Perfil')}</button>${secs.map(s=>`<button class="ptab${tab===s.id?' on':''}" data-act="tab" data-t="${esc(s.id)}"${tab===s.id?' aria-current="page"':''}>${ico(s.icono||'ti-star')} ${esc(s.titulo||'Sin título')}</button>`).join('')}${ed?`<button class="ptab add" data-act="nuevaSec">${ico('ti-plus')} Nueva sección</button>`:''}</div><div class="pta">${!mine&&S.write&&S.me&&!ed?`<button class="ptab" data-act="planear" data-id="${esc(p.id)}">${ico('ti-shopping-cart')} Planear regalo</button>`:''}</div></nav>`;
  const body=isG?(ed?heroGenEd(p,mine):heroGen(p)):sec?(ed?heroSecEd(p,sec):heroSec(sec)):`<p>Cargando…</p>`;
  let h='';
  if(ed){const c=dChanged();h+=`<div class="ebar" role="region" aria-label="Modo edición"><div class="ebw"><p class="ebt">${ico('ti-pencil')} <b>Estás en modo edición</b> <span class="ebm${mine?' ebx':''}">${mine?'Tus cambios se guardan cuando tocas "Guardar cambios".':`Estás editando el perfil de ${esc(p.nombre||'otra persona')}.`}</span> <span id="ebSt" class="ebs${c?' on':''}" role="status">${S.saving?'Guardando…':c?'Hay cambios sin guardar.':'Sin cambios todavía.'}</span></p><div class="ebb"><button class="b neg" data-act="cancelEdit"${S.saving?' disabled':''}>${ico('ti-x')} Cancelar</button><button class="b okg" data-act="saveEdit"${S.saving?' disabled':''}>${ico(S.saving?'ti-loader-2':'ti-device-floppy')} ${S.saving?'Guardando…':'Guardar cambios'}</button></div></div></div>`;}
@@ -821,19 +826,19 @@ function heroGenEd(p,mine){const [mm,dd]=(p.cumple||'-').split('-'),hasF=!!src(p
 ${hbox('hph',`<span class="hlb">Foto</span>${avatar(p,'pa')}<div class="hrow">${S.assets?`<label class="hbtn sm">${ico('ti-upload')} ${hasF?'Cambiar':'Subir'} foto<input type="file" accept="image/*" hidden data-up="foto"></label>`:''}${hasF?`<button class="hbtn sm" data-act="crop" data-w="foto">${ico('ti-crop')} Ajustar</button><button class="hbtn sm neg" data-act="imgDel" data-w="foto">${ico('ti-trash')} Quitar</button>`:''}</div>`)}
 ${hbox('',`<label class="hf"><span>Nombre</span><input id="gpNom" class="htin" data-b="per:nombre" value="${esc(p.nombre)}" placeholder="Tu nombre o apodo"></label>`)}
 ${hbox('',`<div class="hf"><span>Cumpleaños</span><small>Día y mes. El año no se pide.</small><div class="two"><select id="gpDia" data-b="per:dia" aria-label="Día">${[['','Día'],...Array.from({length:31},(_,i)=>[String(i+1).padStart(2,'0'),String(i+1)])].map(([k,n])=>`<option value="${k}" ${k===(dd||'')?'selected':''}>${n}</option>`).join('')}</select><select id="gpMes" data-b="per:mes" aria-label="Mes">${[['','Mes'],...MES.map((m,i)=>[String(i+1).padStart(2,'0'),m[0].toUpperCase()+m.slice(1)])].map(([k,n])=>`<option value="${k}" ${k===(mm||'')?'selected':''}>${n}</option>`).join('')}</select></div></div>`)}
-${hbox('',`<div class="hf"><span>Color de fondo</span><small>El de la estrella es tu color favorito.</small>${colorRow('per:fondo',p.fondo,accentOf(p))}</div>`)}
-${hbox('',`<div class="hf"><span>Listas de deseos en tiendas</span><small>Listas que no son de un tema en particular, como tu wishlist de Amazon o de Steam. Con ${ico('ti-help')} puedes explicar paso a paso cómo comprarte algo ahí.</small>${inlineRows('per:wishlists',p.wishlists||[],[{k:'nombre',ph:'Ej. Amazon'},{k:'url',ph:'https://…',type:'url'}],'Agregar lista','hbtn',true)}</div>`)}
+${hbox('hb-wl',`<div class="hf"><span>Listas de deseos en tiendas</span><small>Listas que no son de un tema en particular, como tu wishlist de Amazon o de Steam. Con ${ico('ti-help')} puedes explicar paso a paso cómo comprarte algo ahí.</small>${inlineRows('per:wishlists',p.wishlists||[],[{k:'nombre',ph:'Ej. Amazon'},{k:'url',ph:'https://…',type:'url'}],'Agregar lista','hbtn',true)}</div>`)}
+${hbox('hb-fondo',`<div class="hf"><span>Fondo</span><small>Una imagen o, si no hay imagen, un color. El de la estrella es tu color favorito.</small>${fondoEd(p,p,'pfondo','per:fondo',p.fondo)}</div>`)}
 ${S.owner||mine?`<div class="hacts">${S.owner&&!mine?`<button class="hbtn sm" data-act="vincular">${ico('ti-link')} Vincular a una cuenta</button>`:''}<button class="hbtn sm neg" data-act="borrarPerfil">${ico('ti-trash')} Borrar perfil</button></div>`:''}</div>`;}
 function heroSec(sec){const t=sec.etiquetas||[];
  return `<div class="hsec"><h1>${ico(sec.icono||'ti-star')}${esc(sec.titulo||'Sin título')}</h1>${t.length?`<div class="htags">${t.map(x=>`<span class="htag">${esc(x)}</span>`).join('')}</div>`:''}${sec.desc?`<p class="hdesc">${esc(sec.desc)}</p>`:''}${hLinks(heroLinks(sec),'sec')}</div>`;}
 function icoMenu(cur){return `<div class="icom" role="listbox" aria-label="Elige un ícono">${ICONS.map(([k,n])=>`<button type="button" class="icoo${k===cur?' on':''}" role="option" aria-selected="${k===cur}" data-act="icoSet" data-v="${k}" title="${esc(n)}" aria-label="${esc(n)}">${ico(k)}</button>`).join('')}</div>`;}
 function tagPills(bind,list){const id='tg-'+bid2id(bind),open=S.tagIn===bind;
  return `<div class="tgl">${list.map((t,i)=>`<span class="tg">${esc(t)}<button type="button" class="x" data-act="tagDel" data-b="${bind}" data-i="${i}" aria-label="Quitar ${esc(t)}">${ico('ti-x')}</button></span>`).join('')}${open?`<span class="tgin"><input id="${id}" data-tag="${bind}" maxlength="40" placeholder="Escribe y presiona Enter" aria-label="Nueva etiqueta" autocomplete="off"><button type="button" class="x" data-act="tagOk" data-b="${bind}" aria-label="Agregar etiqueta">${ico('ti-check')}</button></span>`:`<button type="button" class="hbtn sm" data-act="tagOpen" data-b="${bind}">${ico('ti-plus')} Agregar etiqueta</button>`}</div>`;}
-function fondoEd(p,sec){const has=!!src(sec.portada);
- const up=S.assets?`<label class="hbtn sm">${ico('ti-upload')} ${has?'Cambiar imagen':'Subir imagen'}<input type="file" accept="image/*" hidden data-up="portada"></label>`:'';
- const more=has?`<button class="hbtn sm" data-act="crop" data-w="portada">${ico('ti-crop')} Ajustar encuadre</button><button class="hbtn sm neg" data-act="imgDel" data-w="portada">${ico('ti-trash')} Quitar imagen</button>`:'';
- const zone=`<div class="fdz${has?' has':''}" tabindex="0" data-fdz="portada" aria-label="Imagen de fondo. Haz clic aquí y pega una imagen con Ctrl+V, o arrástrala.">${has?imgTag(sec.portada,sec.portadaPos,'Imagen de fondo actual',false):`<span class="fdzi">${ico('ti-photo-plus')}<small>${S.assets?'Arrastra una imagen aquí, o haz clic y pégala con Ctrl+V':'Sin imagen'}</small></span>`}</div>`;
- return `<div class="fed${has?'':' no'}">${zone}<div class="fctl">${has?'':colorRow('sec:color',sec.color,accentOf(p))}<div class="hrow">${up}${more}</div><small class="fhint">${S.assets?'También puedes copiar una imagen, hacer clic en el recuadro y pegarla (Ctrl+V).':''}${has?' Con "Ajustar encuadre" eliges qué parte se ve en computadora y en celular.':''}</small></div></div>`;}
+function fondoEd(p,sec,w='portada',cb='sec:color',cv=sec.color){const has=!!src(sec.portada);
+ const up=S.assets?`<label class="hbtn sm">${ico('ti-upload')} ${has?'Cambiar imagen':'Subir imagen'}<input type="file" accept="image/*" hidden data-up="${w}"></label>`:'';
+ const more=has?`<button class="hbtn sm" data-act="crop" data-w="${w}">${ico('ti-crop')} Ajustar encuadre</button><button class="hbtn sm neg" data-act="imgDel" data-w="${w}">${ico('ti-trash')} Quitar imagen</button>`:'';
+ const zone=`<div class="fdz${has?' has':''}" tabindex="0" data-fdz="${w}" aria-label="Imagen de fondo. Haz clic aquí y pega una imagen con Ctrl+V, o arrástrala.">${has?imgTag(sec.portada,sec.portadaPos,'Imagen de fondo actual',false):`<span class="fdzi">${ico('ti-photo-plus')}<small>${S.assets?'Arrastra una imagen aquí, o haz clic y pégala con Ctrl+V':'Sin imagen'}</small></span>`}</div>`;
+ return `<div class="fed${has?'':' no'}">${zone}<div class="fctl">${has?'':colorRow(cb,cv,accentOf(p))}<div class="hrow">${up}${more}</div><small class="fhint">${S.assets?'También puedes copiar una imagen, hacer clic en el recuadro y pegarla (Ctrl+V).':''}${has?' Con "Ajustar encuadre" eliges qué parte se ve en computadora y en celular.':''}</small></div></div>`;}
 function heroSecEd(p,sec){const ic=sec.icono||'ti-star',icn=(ICONS.find(x=>x[0]===ic)||[0,'Ícono'])[1];
  return `<div class="hed s">
 ${hbox('htop',`<div class="hf hico"><span id="icoL">Ícono</span><button type="button" class="icob" data-act="icoOpen" aria-haspopup="listbox" aria-expanded="${S.ico}" aria-labelledby="icoL icoV"><span id="icoV" hidden>${esc(icn)}</span>${ico(ic)}<i class="ti ti-chevron-down cv" aria-hidden="true"></i></button>${S.ico?icoMenu(ic):''}</div><label class="hf"><span>Título</span><input id="shTit" class="htin" data-b="sec:titulo" value="${esc(sec.titulo)}" placeholder="Nombre del tema"></label>`)}
@@ -843,7 +848,7 @@ ${hbox('hb-links',`<div class="hf"><span>Links del tema</span><small>Canal de Yo
 ${hbox('hb-fondo',`<div class="hf"><span>Fondo</span><small>Una imagen del tema o, si no hay imagen, un color.</small>${fondoEd(p,sec)}</div>`)}
 <div class="hacts"><button class="hbtn sm" data-act="secMv" data-d="-1">${ico('ti-arrow-left')} Mover sección</button><button class="hbtn sm" data-act="secMv" data-d="1">Mover sección ${ico('ti-arrow-right')}</button><button class="hbtn sm neg" data-act="secDel">${ico('ti-trash')} Borrar sección</button></div></div>`;}
 const modeSw=(k,m)=>`<div class="seg" role="group" aria-label="Forma de ordenar"><button class="${m==='ranking'?'on':''}" data-act="modo" data-k="${esc(k)}" data-m="ranking" aria-pressed="${m==='ranking'}">Ranking</button><button class="${m!=='ranking'?'on':''}" data-act="modo" data-k="${esc(k)}" data-m="niveles" aria-pressed="${m!=='ranking'}">Niveles</button></div>`;
-const vistaSw=(b,cur,ed)=>`<div class="vsw">${ed?'<span class="vl">Vista inicial</span>':''}<div class="seg sm" role="group" aria-label="Vista">${[['mosaico','Mosaico','ti-layout-grid'],['fichas','Fichas','ti-layout-list']].map(([v,n,i])=>`<button class="${cur===v?'on':''}" data-act="vista" data-b="${esc(b.id)}" data-v="${v}" aria-pressed="${cur===v}">${ico(i)} ${n}</button>`).join('')}</div></div>`;
+const vistaSw=(b,cur,ed)=>`<div class="vsw">${ed?'<span class="vl">Vista inicial</span>':''}<div class="seg sm" role="group" aria-label="Vista">${[['mosaico','Mosaico','ti-layout-grid'],['fichas','Fichas','ti-layout-list'],['lista','Lista','ti-list']].map(([v,n,i])=>`<button class="${cur===v?'on':''}" data-act="vista" data-b="${esc(b.id)}" data-v="${v}" aria-pressed="${cur===v}">${ico(i)} ${n}</button>`).join('')}</div></div>`;
 function tierHTML({items,modo,key,ed,tile,add}){
  if(!items.length&&!ed)return '';const k=esc(key),plus=(z,lb)=>ed&&add?add(z,lb):'';
  if(modo==='ranking'){const m=ranked(items),mx=Math.max(0,...m.values()),no=items.filter(i=>i.nivel==='nomegusta');let h='<div class="rkw">';
@@ -913,21 +918,34 @@ function vSeccion(p,sec,ed){
  const bl=(sec.bloques||[]).filter(b=>b.tipo!=='links'),blocks=bl.map((b,i)=>blkHTML(p,sec,b,i,bl.length,ed)).join(''),prods=prodBlockHTML(p,sec,ed);
  const main=`${blocks||(ed?empty('Esta sección no tiene bloques. Agrega uno para empezar.'):'')}${ed?`<button class="b addb" data-act="nuevoBloque">${ico('ti-plus')} Agregar bloque</button>`:''}${prods?`<section class="blk prods${sec.prodOculto?' off':''}" data-ank="prods"><div class="bh"><h3>Productos de este tema que me gustarían</h3></div>${prods}</section>`:''}${!blocks&&!prods&&!ed?empty('Esta sección todavía está vacía.'):''}`;
  return `<div class="band split${ed?' ed':''}"><div>${main}</div><aside class="sd" aria-label="Datos clave"><h3>${ico('ti-info-circle')} Datos clave</h3>${datosHTML(p,sec)}</aside></div>`;}
+/* cover shape of a gallery block: tall like a movie poster, or square like an album */
+const sqOf=b=>b&&b.tipo==='galeria'&&b.portada==='cuadrada';
+const portSw=b=>`<div class="vsw"><span class="vl">Portada</span><div class="seg sm" role="group" aria-label="Forma de la portada">${[['poster','Póster','ti-rectangle-vertical'],['cuadrada','Cuadrada','ti-square']].map(([v,n,i])=>{const on=(sqOf(b)?'cuadrada':'poster')===v;return `<button class="${on?'on':''}" data-act="forma" data-b="${esc(b.id)}" data-v="${v}" aria-pressed="${on}">${ico(i)} ${n}</button>`;}).join('')}</div></div>`;
+function setForma(bid,v){const p=PF(S.v.id);if(!p||!S.edit||!canEdit(p))return;const L=listFor(bid);if(!L)return;L.b.portada=v==='cuadrada'?'cuadrada':'poster';L.commit();}
+/* buttons for the links of an item (songs: Spotify, YouTube…), with the same platform icons as the card */
+function linkBtn(l,x){const pl=plat(l.url),t=l.nombre||pl.n;return `<a class="lrl" href="${esc(url(l.url))}" target="_blank" rel="noopener noreferrer" title="${esc(t)}" aria-label="${esc(t)}: ${esc(x.nombre||'')}">${ico(pl.i)}</a>`;}
+/* list view: one row per item, small cover, name, "pertenece a" below, link buttons on the right */
+function listaHTML(p,sec,b,items,ed,edA){const bid=esc(b.id),tier=b.tipo==='tier',g=b.tipo==='galeria'&&!sqOf(b);
+ let ord=items;if(tier){const rk=b.modo==='ranking'?ranked(items):null;ord=[...items].sort((a,c)=>{const na=a.nivel==='nomegusta',nc=c.nivel==='nomegusta';if(na!==nc)return na?1:-1;return rk?(rk.get(a.id)||1e9)-(rk.get(c.id)||1e9):byLv(a,c);});}
+ const row=x=>{const all=ed?[]:linksOf(x),ls=all.slice(0,3),more=all.length-ls.length;
+  return `<div class="lr" data-ank="i:${bid}|${esc(x.id)}" ${ed?edA(x):`data-act="ver" data-b="${bid}" data-i="${esc(x.id)}" role="button" tabindex="0"`}><span class="lri${g?' g':''}">${src(x.img)?imgTag(x.img,x.imgPos):tier?`<b>${ini(x.nombre)}</b>`:ico('ti-photo')}</span><span class="lrt"><b>${esc(x.nombre||'Sin nombre')}</b>${x.de?`<small>${esc(x.de)}</small>`:''}</span>${tier?lvPill(b,x):''}${ed?'':stBadge(p.id,(sec?sec.id:'general')+':'+x.id,x)}${ls.length?`<span class="lra">${ls.map(l=>linkBtn(l,x)).join('')}${more>0?`<span class="lrm">+${more}</span>`:''}</span>`:''}</div>`;};
+ return `<div class="lst" data-drop="${bid}|g">${ord.map(row).join('')}${ed?`<button class="addt" data-act="item" data-b="${bid}">${ico('ti-plus')}<span>Agregar</span></button>`:''}</div>`;}
 function blockBody(p,sec,b,ed){
- const bid=esc(b.id),items=b.items||[],vis=ed?(b.vista==='fichas'?'fichas':'mosaico'):vistaOf(p.id,b);
+ const bid=esc(b.id),items=b.items||[],vis=ed?(b.vista==='fichas'?'fichas':b.vista==='lista'&&b.tipo==='galeria'?'lista':'mosaico'):vistaOf(p.id,b);
  const add=`<button class="addt" data-act="item" data-b="${bid}">${ico('ti-plus')}<span>Agregar</span></button>`;
  const ctl=ed&&b.tipo==='tier'?`<div class="bctl">${modeSw(b.id,b.modo||'niveles')}</div>`:'';
  const edA=x=>`draggable="true" data-dnd="${bid}|${esc(x.id)}" data-act="item" data-b="${bid}" data-i="${esc(x.id)}" role="button" tabindex="0"`;
  const vwA=x=>`data-act="ver" data-pop data-b="${bid}" data-i="${esc(x.id)}" role="button" tabindex="0"`;
  let body='';
- if(b.tipo==='galeria')body=vis==='fichas'?fichasHTML(b,items,ed):`<div class="gal" data-drop="${bid}|g">${items.map(x=>`<figure class="pt" ${ed?edA(x):vwA(x)}><div class="pi">${pic(x.img,x.nombre,x.imgPos)}${ed?'':stBadge(p.id,(sec?sec.id:'general')+':'+x.id,x)}</div><figcaption>${esc(x.nombre)}</figcaption></figure>`).join('')}${ed?add:''}</div>`;
+ if(vis==='lista'&&(b.tipo==='galeria'||(b.tipo==='tier'&&!ed)))body=listaHTML(p,sec,b,items,ed,edA);
+ else if(b.tipo==='galeria')body=vis==='fichas'?fichasHTML(b,items,ed):`<div class="gal${sqOf(b)?' sq':''}" data-drop="${bid}|g">${items.map(x=>`<figure class="pt" ${ed?edA(x):vwA(x)}><div class="pi">${pic(x.img,x.nombre,x.imgPos)}${ed?'':stBadge(p.id,(sec?sec.id:'general')+':'+x.id,x)}</div><figcaption>${esc(x.nombre)}</figcaption></figure>`).join('')}${ed?add:''}</div>`;
  else if(b.tipo==='tier'){const mode=b.modo||'niveles';if(vis==='fichas')body=fichasHTML(b,items,ed);else{const tile=x=>`<div class="tt" ${ed?edA(x):vwA(x)}><span class="tim">${src(x.img)?imgTag(x.img,x.imgPos):`<b>${ini(x.nombre)}</b>`}${ed?'':stBadge(p.id,(sec?sec.id:'general')+':'+x.id,x)}</span><span class="tn">${esc(x.nombre)}</span></div>`;body=(ed?`<p class="hint">${mode==='ranking'?'Toca + en un lugar para agregar algo ahí. Varios pueden compartir el mismo lugar; arrástralos para moverlos.':'Toca + en la fila donde quieras agregar algo. Arrastra los elementos para cambiarlos de nivel.'} Tócalos para editarlos.</p>`:'')+tierHTML({items,modo:mode,key:b.id,ed,tile,add:(z,lb)=>addTile('item',`data-b="${bid}" data-lv="${z}"`,lb)});}}
  else if(b.tipo==='deseos')body=`<div class="wg" data-drop="${bid}|g">${items.map(x=>wish(p,sec,b,x,ed)).join('')}${ed?add:''}</div>`;
  else if(b.tipo==='notas')body=ed?`<textarea class="bnt" id="bn-${bid}" data-b="blk:${bid}:texto" rows="4" placeholder="Escribe aquí…">${esc(b.texto)}</textarea>`:(b.texto?`<p class="pre">${esc(b.texto)}</p>`:'');
  return ctl+body;}
 function blkHTML(p,sec,b,i,n,ed){const items=b.items||[];if(!ed&&(b.tipo==='notas'?!b.texto:!items.length))return '';
  const bid=esc(b.id),vw=b.tipo==='galeria'||b.tipo==='tier',dt=(BL[b.tipo]||['Bloque'])[0];
- const head=ed?`<div class="bh"><input class="bti" id="bt-${bid}" data-b="blk:${bid}:titulo" value="${esc(b.titulo)}" placeholder="${esc(dt)}" aria-label="Título del bloque">${vw?vistaSw(b,b.vista||'mosaico',true):''}<div class="bc">${i>0?`<button class="ib" data-act="blkMv" data-b="${bid}" data-d="-1" aria-label="Subir bloque">${ico('ti-arrow-up')}</button>`:''}${i<n-1?`<button class="ib" data-act="blkMv" data-b="${bid}" data-d="1" aria-label="Bajar bloque">${ico('ti-arrow-down')}</button>`:''}<button class="ib" data-act="blkDel" data-b="${bid}" aria-label="Borrar bloque">${ico('ti-trash')}</button></div></div>`
+ const head=ed?`<div class="bh"><input class="bti" id="bt-${bid}" data-b="blk:${bid}:titulo" value="${esc(b.titulo)}" placeholder="${esc(dt)}" aria-label="Título del bloque">${vw?vistaSw(b,b.vista||'mosaico',true):''}${b.tipo==='galeria'?portSw(b):''}<div class="bc">${i>0?`<button class="ib" data-act="blkMv" data-b="${bid}" data-d="-1" aria-label="Subir bloque">${ico('ti-arrow-up')}</button>`:''}${i<n-1?`<button class="ib" data-act="blkMv" data-b="${bid}" data-d="1" aria-label="Bajar bloque">${ico('ti-arrow-down')}</button>`:''}<button class="ib" data-act="blkDel" data-b="${bid}" aria-label="Borrar bloque">${ico('ti-trash')}</button></div></div>`
   :`<div class="bh"><h3>${esc(b.titulo||dt)}</h3>${vw?vistaSw(b,vistaOf(p.id,b),false):''}</div>`;
  return `<section class="blk" data-ank="b:${bid}">${head}${blockBody(p,sec,b,ed)}</section>`;}
 function wish(p,sec,b,x,ed){
@@ -979,9 +997,26 @@ function adminModal(){modal({t:'Contraseña y permiso',ok:'Crear config.json',wi
   modal({t:'Sube el archivo nuevo',noOk:true,body:`<ol style="margin:0;padding-left:20px;display:grid;gap:6px"><li>Se descargó <b>config.json</b>.</li><li>En GitHub, abre el repositorio de la página y toca "Add file" → "Upload files".</li><li>Sube config.json y confirma con "Commit changes". Reemplaza al anterior.</li><li>Si cambiaste la contraseña, díselas a tus amigos en persona.</li></ol>`});}});}
 
 /* ---------- settings ---------- */
+/* the group's name and favicon live with the encrypted data, so they show only after the group password */
+const grupoAj=()=>(S.aj&&S.aj.get('grupo'))||{};
+const grupoNom=()=>String(grupoAj().nombre||'').trim()||'Regalos';
+let favK=null;
+function favDraw(u,pos,cb){const im=new Image();im.onload=()=>{try{const Z=64,c=document.createElement('canvas');c.width=c.height=Z;const x=c.getContext('2d'),q=posOf(pos),w0=im.naturalWidth,h0=im.naturalHeight,s0=Math.max(Z/w0,Z/h0),W=w0*s0,H=h0*s0,Ox=Z*q.x/100,Oy=Z*q.y/100,ox=(Z-W)*q.x/100,oy=(Z-H)*q.y/100;x.imageSmoothingQuality='high';x.drawImage(im,Ox+(ox-Ox)*q.z,Oy+(oy-Oy)*q.z,W*q.z,H*q.z);cb(c.toDataURL('image/png'));}catch(e){cb(u);}};im.onerror=()=>cb(null);im.src=u;}
+function applyBrand(){const nm=grupoNom();if(document.title!==nm)document.title=nm;const bt=$('.brand .bt');if(bt&&bt.textContent!==nm)bt.textContent=nm;
+ const ln=$('link[rel="icon"]');if(!ln)return;if(!ln.dataset.def)ln.dataset.def=ln.getAttribute('href');
+ const g=grupoAj(),u=g.favicon&&src(g.favicon),k=u?g.favicon+'|'+JSON.stringify(posOf(g.faviconPos)):'';if(k===favK)return;favK=k;
+ if(!u){ln.setAttribute('href',ln.dataset.def);return;}favDraw(u,g.faviconPos,d=>{if(favK===k)ln.setAttribute('href',d||ln.dataset.def);});}
+function grupoIdModal(){const g=grupoAj();
+ modal({t:'Nombre y favicon del grupo',ok:'Guardar',body:`${fText('gNom','Nombre del grupo',g.nombre||'','Regalos','text','Se ve en la pestaña del navegador y junto al botón de inicio, solo después de poner la contraseña. Si lo dejas vacío, se usa "Regalos".')}${fImg('gFav','Favicon (el ícono de la pestaña)',g.favicon||'',g.faviconPos,'1/1')}<small class="hint" style="margin-top:-6px">Usa una imagen cuadrada de al menos 32×32 px. Si es más grande o no es cuadrada, eliges la parte con "Ajustar encuadre" y la página la reduce sola. Los diseños sencillos se ven mejor, porque el ícono se muestra muy pequeño. Sin imagen, se usa el regalo de siempre.</small>`,
+  mount:w=>{$('#gNom',w).maxLength=40;},
+  onOk:w=>{const ref=imgVal(w,'gFav'),im=$('.imf[data-img="gFav"] .imp img',w);
+   if(ref&&im&&im.naturalWidth&&Math.min(im.naturalWidth,im.naturalHeight)<32){err(w,`Esa imagen mide ${im.naturalWidth}×${im.naturalHeight} px. El favicon debe medir al menos 32×32 px.`);return false;}
+   const d={...g,nombre:val(w,'gNom').slice(0,40),favicon:ref,faviconPos:posVal(w,'gFav')};delete d.id;if(!ref)delete d.faviconPos;
+   S.aj.set('grupo',{...d,id:'grupo'});save('ajustes/grupo',d);applyBrand();render();toast('Listo.');}});}
 function vAjustes(){const yoP=S.me&&S.perf.get(S.me);
  return `<section class="band"><h1 class="vt" style="margin-bottom:22px">Ajustes</h1><div class="aj">
 <article class="gc"><h2>Este dispositivo</h2><p style="margin:0">${yoP?`Estás como <b>${esc(yoP.nombre||'Sin nombre')}</b>.`:'Todavía no eliges quién eres.'} Así la página no te enseña sorpresas de tus propios regalos.</p><div class="row"><button class="b" data-act="quien">${ico('ti-user')} ${yoP?'Cambiar':'Elegir'} quién soy</button><button class="b neg" data-act="bloquear">${ico('ti-logout')} Cerrar sesión aquí</button></div></article>
+<article class="gc"><h2>Nombre y favicon del grupo</h2><div class="gid"><span class="gfv">${(()=>{const g=grupoAj(),u=g.favicon&&src(g.favicon);return u?`<img src="${esc(u)}" alt="" style="${imgSty(g.faviconPos)}">`:ico('ti-gift');})()}</span><div><b>${esc(grupoNom())}</b><p class="mu" style="margin:2px 0 0">Se ven en la pestaña del navegador y junto al botón de inicio, solo después de poner la contraseña. Antes, la página se llama "Regalos".</p></div></div><div class="row"><button class="b" data-act="grupoId">${ico('ti-pencil')} Cambiar nombre o favicon</button></div></article>
 <article class="gc"><h2>Cómo invitar amigos</h2><ol><li>Mándales el link de la página.</li><li>Diles la contraseña del grupo en persona o por otro medio, no en el mismo mensaje.</li><li>En iPhone: ábrela en Safari, toca Compartir y luego "Agregar a pantalla de inicio".</li></ol><p class="mu" style="margin:12px 0 0">Todos pueden editar todos los perfiles. Los carritos de cada grupo tienen su propia contraseña.</p></article>
 <article class="gc"><h2>Respaldo</h2><p style="margin:0">Descarga un archivo con todos los perfiles, secciones y los grupos que tengas abiertos. <b>Este archivo no va cifrado:</b> guárdalo en un lugar seguro.</p><label class="chk"><input type="checkbox" id="bkImg" checked> Incluir las fotos (archivo más pesado)</label><div class="row" style="margin-top:6px"><button class="b p" data-act="respaldo">${ico('ti-download')} Descargar respaldo</button><label class="b">${ico('ti-upload')} Restaurar un respaldo<input type="file" id="rsFile" accept=".json,application/json" hidden></label></div></article>
 ${palAjustes()}
@@ -1044,12 +1079,14 @@ function prodClear(key){confirmar(key==='g'?'¿Borrar toda la lista de productos
 async function heroUpload(which,file){if(!file)return;const pid=S.v.id,sid=S.v.tab,t=toast('Subiendo imagen…',0);
  try{const r=await toRef(file);t.close();
   if(which==='foto'){const p=clone(PF(pid));if(!p)return;p.foto=r;p.fotoPos=posOf();putPerfil(p);}
+  else if(which==='pfondo'){const p=clone(PF(pid));if(!p)return;p.portada=r;p.portadaPos=posOf();putPerfil(p);}
   else{const m=SM(pid),s0=m&&m.get(sid);if(!s0)return;const s=clone(s0);s.portada=r;s.portadaPos=posOf();putSec(pid,s);}}
  catch(e){t.close();upErr(e);}}
 function heroCrop(which){const pid=S.v.id;
  if(which==='foto'){const p=PF(pid);if(!p)return;cropModal(p.foto,p.fotoPos,'1/1',true,np=>{const n=clone(PF(pid));if(!n)return;n.fotoPos=np;putPerfil(n);});}
+ else if(which==='pfondo'){const p=PF(pid);if(!p)return;cropModal(p.portada,p.portadaPos,'16/7',false,np=>{const n=clone(PF(pid));if(!n)return;n.portadaPos=np;putPerfil(n);},true);}
  else{const s=curSec();if(!s)return;const sid=s.id;cropModal(s.portada,s.portadaPos,'16/7',false,np=>{const m=SM(pid),s0=m&&m.get(sid);if(!s0)return;const n=clone(s0);n.portadaPos=np;putSec(pid,n);},true);}}
-function heroImgDel(which){if(which==='foto'){const p=clone(PF(S.v.id));if(!p)return;p.foto='';delete p.fotoPos;putPerfil(p);}else{const s=clone(curSec());if(!s)return;s.portada='';delete s.portadaPos;putSec(S.v.id,s);}}
+function heroImgDel(which){if(which==='foto'){const p=clone(PF(S.v.id));if(!p)return;p.foto='';delete p.fotoPos;putPerfil(p);}else if(which==='pfondo'){const p=clone(PF(S.v.id));if(!p)return;p.portada='';delete p.portadaPos;putPerfil(p);}else{const s=clone(curSec());if(!s)return;s.portada='';delete s.portadaPos;putSec(S.v.id,s);}}
 
 /* ---------- modals: profile ---------- */
 function perfilModal(id,manual){
@@ -1197,10 +1234,10 @@ function varModal(v,cb){const x=v||{};
 function itemModal(bid,iid,pre,dd){const L=listFor(bid);if(!L)return;const b=L.b,old=iid?L.items.find(x=>x.id===iid):null;if(iid&&!old)return;const x=old||{},xv=dd?{...x,...dd}:x;
  const T=b.tipo,tier=T==='tier',rk=tier&&b.modo==='ranking',ficha=tier||T==='galeria',mot=bid==='m';if(rk)normRanks(L.items);
  const mx=rk?maxRank(L.items):0,ph=mot?'Ej. Zorros, fresas, estrellas…':T==='galeria'?'Título de la película, serie, álbum o playlist…':tier?'Personaje, artista, sabor, aroma…':'Ej. Llavero de su personaje favorito';
- const no0=tier&&xv.nivel==='nomegusta',asp=T==='galeria'?'2/3':'1/1';
+ const no0=tier&&xv.nivel==='nomegusta',asp=T==='galeria'&&!sqOf(b)?'2/3':'1/1';
  let body=fImg('fImg',T==='galeria'?'Portada o foto':'Foto',xv.img,xv.imgPos,asp)+fText('fNom','Nombre',xv.nombre,ph);
  if(ficha){body+=fText('fDe','Pertenece a (opcional)',xv.de,T==='galeria'?'Ej. saga, estudio, director o artista':'Ej. artista, serie, película o videojuego','text','Por ejemplo, el artista de una canción o la serie de un personaje.');
-  body+=`<details class="f"${xv.imgH||(xv.fotos||[]).length?' open':''}><summary>Más imágenes</summary><section class="subb" aria-labelledby="hImgH"><h4 id="hImgH">${ico('ti-rectangle')} Imagen horizontal <small>(opcional)</small></h4><small class="hint">Se ve al abrir la ficha y en la vista rápida. Si no pones una, se usa la principal.</small>${fImg('fImgH','',xv.imgH,xv.imgHPos,'16/9')}<label class="chk hfull"><input type="checkbox" id="fImgHFull"${xv.imgHFull?' checked':''}> Mostrar la imagen completa, sin recortar</label><small class="hint hfull">Si no lo marcas, se muestra recortada a horizontal, como la ajustes con "Ajustar encuadre".</small></section><section class="subb" aria-labelledby="hGal"><h4 id="hGal">${ico('ti-slideshow')} Más imágenes para el slideshow</h4><small class="hint">Capturas, escenas o fotos extra (hasta 8). Se muestran completas. Súbelas, arrástralas aquí, o haz clic en el recuadro y pégalas con Ctrl+V.</small><div class="glr" id="fGal" tabindex="0" aria-label="Más imágenes para el slideshow"></div></section></details>`;}
+  body+=`<details class="f"${xv.imgH||(xv.fotos||[]).length?' open':''}><summary>Más imágenes</summary><section class="subb" aria-labelledby="hImgH"><h4 id="hImgH">${ico('ti-rectangle')} Imagen horizontal <small>(opcional)</small></h4><small class="hint">Se ve al abrir la ficha y en la vista rápida. Si no pones una, se usa la principal.</small>${fImg('fImgH','',xv.imgH,xv.imgHPos,'16/9')}<label class="chk hfull"><input type="checkbox" id="fImgHFull"${xv.imgHFull?' checked':''}> Mostrar la imagen completa, sin recortar</label><small class="hint hfull">Si no lo marcas, se muestra recortada a horizontal, como la ajustes con "Ajustar encuadre".</small></section><section class="subb" aria-labelledby="hGal"><h4 id="hGal">${ico('ti-slideshow')} Más imágenes para el slideshow</h4><small class="hint">Capturas, escenas o fotos extra (hasta 8). Se muestran completas, después de la imagen principal y en el orden de los números. Súbelas, arrástralas aquí, o haz clic en el recuadro y pégalas con Ctrl+V. Para cambiar el orden, arrastra una imagen (en celular, mantenla presionada y luego arrástrala).</small><div class="glr" id="fGal" tabindex="0" aria-label="Más imágenes para el slideshow"></div></section></details>`;}
  let pr0=/^r(\d+)$/.exec(pre||''),rk0=old?(no0?'no':String(xv.rank||'new')):pre==='nomegusta'?'no':pr0&&+pr0[1]<=mx?pr0[1]:'new',lv0=old?lvOf(xv):LV.includes(pre)?pre:'encanta';
  if(tier)body+=rk?`<div class="f"><span>Lugar</span><small class="hint">Varios pueden compartir el mismo lugar.</small>${rankPick('fLv',mx,rk0)}</div>`:`<div class="f"><span>Nivel</span>${lvPick('fLv',lv0)}</div>`;
  if(!mot)body+=fTags();
@@ -1239,7 +1276,7 @@ function itemModal(bid,iid,pre,dd){const L=listFor(bid);if(!L)return;const b=L.b
   onDel:()=>confirmar(`¿Eliminar "${x.nombre||'este elemento'}"?`,'No se puede deshacer.','Eliminar',()=>{L.items.splice(L.items.indexOf(old),1);if(rk)normRanks(L.items);L.commit();})});}
 
 function wireGal(w,fotos){w._gal=fotos.filter(f=>f&&typeof f.img==='string'&&f.img.startsWith('a:')).map(f=>({img:f.img}));const gl=$('#fGal',w);if(!gl)return;
- const dg=()=>{gl.innerHTML=w._gal.map((f,i)=>{const u=src(f.img);return `<span class="gli"><img data-ref="${esc(f.img)}"${u?` src="${esc(u)}"`:''} alt="Imagen ${i+1}"><button type="button" class="ib" data-gx="${i}" aria-label="Quitar imagen ${i+1}">${ico('ti-x')}</button></span>`;}).join('')+(w._gal.length<8&&S.assets?`<label class="gla">${ico('ti-photo-plus')}<span>Agregar</span><input type="file" accept="image/*" multiple hidden></label>`:'');};
+ const dg=()=>{gl.innerHTML=w._gal.map((f,i)=>{const u=src(f.img);return `<span class="gli" tabindex="0" aria-label="Imagen ${i+1} de ${w._gal.length}. Para cambiar el orden, arrástrala o usa las flechas del teclado."><img data-ref="${esc(f.img)}"${u?` src="${esc(u)}"`:''} alt="" draggable="false"><span class="gln" aria-hidden="true">${i+1}</span><button type="button" class="ib" data-gx="${i}" aria-label="Quitar imagen ${i+1}">${ico('ti-x')}</button></span>`;}).join('')+(w._gal.length<8&&S.assets?`<label class="gla">${ico('ti-photo-plus')}<span>Agregar</span><input type="file" accept="image/*" multiple hidden></label>`:'');};
  const addG=async fl=>{const fs=[...fl].filter(f=>f.type&&f.type.startsWith('image/')).slice(0,8-w._gal.length);if(!fs.length){if(w._gal.length>=8)toast('Ya hay 8 imágenes, el máximo.');return;}const t=toast('Subiendo imagen…',0);
   try{for(const f of fs){const r=await toRef(f);w._gal.push({img:r});dg();}}catch(e){upErr(e);}finally{t.close();}};
  dg();gl.addEventListener('click',e=>{const x=e.target.closest('[data-gx]');if(x){e.stopPropagation();w._gal.splice(+x.dataset.gx,1);dg();gl.focus();}});
@@ -1247,7 +1284,27 @@ function wireGal(w,fotos){w._gal=fotos.filter(f=>f&&typeof f.img==='string'&&f.i
  gl.addEventListener('paste',e=>{if(!S.assets)return;const fl=[...((e.clipboardData&&e.clipboardData.files)||[])];if(!fl.length)return;e.preventDefault();e.stopPropagation();addG(fl);});
  gl.addEventListener('dragover',e=>{if(S.assets&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();gl.classList.add('drop');}});
  gl.addEventListener('dragleave',e=>{if(!gl.contains(e.relatedTarget))gl.classList.remove('drop');});
- gl.addEventListener('drop',e=>{gl.classList.remove('drop');const fl=e.dataTransfer&&e.dataTransfer.files;if(S.assets&&fl&&fl.length){e.preventDefault();e.stopPropagation();addG(fl);}});}
+ gl.addEventListener('drop',e=>{gl.classList.remove('drop');const fl=e.dataTransfer&&e.dataTransfer.files;if(S.assets&&fl&&fl.length){e.preventDefault();e.stopPropagation();addG(fl);}});
+ /* change the order: drag with the mouse, press and hold then drag with a finger, or arrow keys */
+ gl.addEventListener('dragstart',e=>{if(e.target.closest('.gli'))e.preventDefault();});
+ gl.addEventListener('contextmenu',e=>{if(D&&D.touch)e.preventDefault();});
+ const items=()=>$$('.gli',gl);
+ const mv=(a,b)=>{if(a===b||a<0||b<0||a>=w._gal.length||b>w._gal.length)return;const [f]=w._gal.splice(a,1);w._gal.splice(b,0,f);dg();gl.dispatchEvent(new Event('change',{bubbles:true}));};
+ let D=null;
+ const target=(x,y)=>{const its=items().filter(e=>e!==D.el);for(let k=0;k<its.length;k++){const r=its[k].getBoundingClientRect();if(y<r.top-4)return k;if(y<=r.bottom+4&&x<r.left+r.width/2)return k;}return its.length;};
+ const mark=k=>{let m=$('.gmk',gl);if(!m){m=document.createElement('i');m.className='gmk';gl.append(m);}const its=items().filter(e=>e!==D.el),g=gl.getBoundingClientRect();if(!its.length){m.hidden=true;return;}m.hidden=false;
+  const r=k<its.length?its[k].getBoundingClientRect():its.at(-1).getBoundingClientRect(),x=k<its.length?r.left-5:r.right+3;m.style.left=(x-g.left)+'px';m.style.top=(r.top-g.top)+'px';m.style.height=r.height+'px';};
+ const begin=(x,y)=>{D.on=true;const r=D.el.getBoundingClientRect();D.dx=x-r.left;D.dy=y-r.top;const gh=D.el.cloneNode(true);gh.removeAttribute('tabindex');gh.classList.add('ghost');gh.style.width=r.width+'px';gh.style.height=r.height+'px';document.body.append(gh);D.gh=gh;D.el.classList.add('drg');if(D.touch&&navigator.vibrate)try{navigator.vibrate(15);}catch(e){}moveTo(x,y);};
+ const moveTo=(x,y)=>{D.gh.style.left=(x-D.dx)+'px';D.gh.style.top=(y-D.dy)+'px';D.k=target(x,y);mark(D.k);};
+ const finish=ok=>{const d=D;D=null;if(!d)return;clearTimeout(d.tm);removeEventListener('pointermove',pm);removeEventListener('pointerup',pu);if(!d.on)return;d.gh.remove();d.el.classList.remove('drg');const m=$('.gmk',gl);if(m)m.remove();if(ok&&d.k!=null){mv(d.a,d.k);const n=items()[Math.min(d.k,w._gal.length-1)];if(n)n.focus({preventScroll:true});}};
+ const pm=e=>{if(!D||D.touch)return;if(!D.on){if(Math.hypot(e.clientX-D.x0,e.clientY-D.y0)>5)begin(e.clientX,e.clientY);return;}moveTo(e.clientX,e.clientY);};
+ const pu=()=>finish(true);
+ gl.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||D)return;const el=e.target.closest('.gli');if(!el||e.target.closest('[data-gx]'))return;D={el,a:items().indexOf(el),x0:e.clientX,y0:e.clientY,on:false};addEventListener('pointermove',pm);addEventListener('pointerup',pu);});
+ gl.addEventListener('touchstart',e=>{if(D||e.touches.length>1)return;const el=e.target.closest('.gli');if(!el||e.target.closest('[data-gx]'))return;const t=e.touches[0];D={el,a:items().indexOf(el),x0:t.clientX,y0:t.clientY,lx:t.clientX,ly:t.clientY,on:false,touch:true};D.tm=setTimeout(()=>{if(D&&!D.on){D.el.classList.add('lift');begin(D.lx,D.ly);}},350);},{passive:true});
+ gl.addEventListener('touchmove',e=>{if(!D||!D.touch)return;const t=e.touches[0];D.lx=t.clientX;D.ly=t.clientY;if(!D.on){if(Math.hypot(t.clientX-D.x0,t.clientY-D.y0)>10){clearTimeout(D.tm);D=null;}return;}e.preventDefault();moveTo(t.clientX,t.clientY);},{passive:false});
+ gl.addEventListener('touchend',e=>{if(!D||!D.touch)return;if(D.on)e.preventDefault();D.el.classList.remove('lift');finish(true);});
+ gl.addEventListener('touchcancel',()=>{if(D&&D.touch){D.el.classList.remove('lift');finish(false);}});
+ gl.addEventListener('keydown',e=>{const el=e.target.closest('.gli');if(!el||e.altKey||e.ctrlKey||e.metaKey)return;const a=items().indexOf(el);let b=null;if(e.key==='ArrowLeft')b=a-1;else if(e.key==='ArrowRight')b=a+1;if(b==null)return;e.preventDefault();e.stopPropagation();if(b<0||b>=w._gal.length)return;mv(a,b);items()[b].focus();});}
 
 /* ---------- modals: groups ---------- */
 function grupoModal(gid,pid,cb){const g=gid?S.grupos.get(gid):null,fest0=(g&&g.festejado)||pid||'';const memSel=new Set(g?g.miembros||[]:[S.me]);
@@ -1284,7 +1341,7 @@ function sorpresa(){const g=S.grupos.get(S.v.id);if(!g)return;
 
 /* ---------- backup ---------- */
 async function respaldo(conImg){if(!S.db)return;const t=toast('Preparando respaldo…',0);
- try{const out={app:'regalos-amigos',version:3,fecha:new Date().toLocaleString('es-MX'),perfiles:{},secciones:{},grupos:{},carrito:{},imagenes:{}};
+ try{const out={app:'regalos-amigos',version:3,fecha:new Date().toLocaleString('es-MX'),perfiles:{},secciones:{},grupos:{},carrito:{},ajustes:{},imagenes:{}};S.aj.forEach(a=>{out.ajustes[a.id]=strip(a);});
   for(const p of S.perf.values()){out.perfiles[p.id]=strip(p);const s=await S.db.collection(`perfiles/${p.id}/secciones`).get();out.secciones[p.id]=Object.fromEntries(s.docs.map(d=>[d.id,clone(d.data())]));}
   S.grupos.forEach(g=>{out.grupos[g.id]=strip(g);});S.cart.forEach(c=>{out.carrito[c.id]=strip(c);});
   if(conImg){const ids=new Set();JSON.stringify(out,(k,v)=>{if(IMGK.has(k)&&typeof v==='string'&&v.startsWith('a:'))ids.add(v.slice(2));return v;});let i=0;
@@ -1301,7 +1358,7 @@ async function restaurar(file){let d;try{d=JSON.parse(await file.text());}catch(
    if(S.assets)for(const [id,du] of im){t.set(`Subiendo fotos… ${++i} de ${im.length}`);try{const bl=dataToBlob(du);if(bl){const r=await S.assets.upload(bl);map[id]=r.id;}}catch(e){}}
    const fix=o=>JSON.parse(JSON.stringify(o||{}),(k,v)=>IMGK.has(k)&&typeof v==='string'&&v.startsWith('a:')&&map[v.slice(2)]?'a:'+map[v.slice(2)]:v);
    const gids=Object.keys(d.grupos||{});if(gids.length){t.close();const pw=await pedirClaveGrupos(gids.length);if(pw)for(const id of gids)await RT.claveGrupoNueva(id,pw);else{d.grupos={};d.carrito={};}t.set('Restaurando…');}
-   const W=[];Object.entries(d.perfiles||{}).forEach(([id,p])=>W.push(['perfiles/'+id,fix(p)]));Object.entries(d.secciones||{}).forEach(([pid,ss])=>Object.entries(ss||{}).forEach(([sid,s])=>W.push([`perfiles/${pid}/secciones/${sid}`,fix(s)])));Object.entries(d.grupos||{}).forEach(([id,g])=>W.push(['grupos/'+id,fix(g)]));Object.entries(d.carrito||{}).forEach(([id,c])=>W.push(['carrito/'+id,fix(c)]));
+   const W=[];Object.entries(d.perfiles||{}).forEach(([id,p])=>W.push(['perfiles/'+id,fix(p)]));Object.entries(d.secciones||{}).forEach(([pid,ss])=>Object.entries(ss||{}).forEach(([sid,s])=>W.push([`perfiles/${pid}/secciones/${sid}`,fix(s)])));Object.entries(d.grupos||{}).forEach(([id,g])=>W.push(['grupos/'+id,fix(g)]));Object.entries(d.carrito||{}).forEach(([id,c])=>W.push(['carrito/'+id,fix(c)]));Object.entries(d.ajustes||{}).forEach(([id,a])=>W.push(['ajustes/'+id,fix(a)]));
    let n=0,bad=0;for(const [path,doc] of W){t.set(`Guardando… ${++n} de ${W.length}`);try{await S.db.doc(path).set(doc);}catch(e){if(e&&e.code==='quota_exceeded')throw e;bad++;}}
    t.done(bad?`Restaurado, con ${bad} elementos que no se pudieron guardar`:'Respaldo restaurado');}
   catch(e){t.close();fail(e);}});}
@@ -1310,7 +1367,7 @@ function pedirClaveGrupos(n){return new Promise(res=>{let done=false;const fin=v
   onOk:w=>{const a=$('#rgPw',w).value,b=$('#rgPw2',w).value;if(a.trim().length<8){err(w,'Debe tener al menos 8 caracteres.');return false;}if(a!==b){err(w,'Las dos contraseñas no son iguales.');return false;}fin(a);},
   mount:(w,close)=>{const o=new MutationObserver(()=>{if(!w.isConnected){o.disconnect();fin(null);}});o.observe(document.body,{childList:true});}});});}
 async function usados(){const ids=new Set(),walk=o=>JSON.stringify(o,(k,v)=>{if(IMGK.has(k)&&typeof v==='string'&&v.startsWith('a:'))ids.add(v.slice(2));return v;});
- for(const p of S.perf.values()){walk(p);const s=await S.db.collection(`perfiles/${p.id}/secciones`).get();s.docs.forEach(d=>walk(d.data()));}S.cart.forEach(walk);return ids;}
+ for(const p of S.perf.values()){walk(p);const s=await S.db.collection(`perfiles/${p.id}/secciones`).get();s.docs.forEach(d=>walk(d.data()));}S.cart.forEach(walk);S.aj.forEach(walk);return ids;}
 async function espacio(){try{const r=await S.assets.list(),u=r.usage,el=$('#stUse');if(el)el.textContent=`${u.files} fotos · ${mb(u.bytes)} de ${mb(u.maxBytes)} usados`;}catch(e){toast('No se pudo revisar el espacio.');}}
 async function limpiar(){const t=toast('Buscando fotos sin usar…',0);
  try{const used=await usados(),r=await S.assets.list(),un=r.assets.filter(a=>!used.has(a.id)&&!a.enCarrito);t.close();if(!un.length){toast('No hay fotos sin usar.');return;}
@@ -1332,7 +1389,7 @@ const A={
  nuevaSec:()=>secModal(),nuevoBloque:()=>blkModal(),blkMv:e=>blkMove(e.dataset.b,+e.dataset.d),
  blkDel:e=>{const sec=curSec(),b=sec&&(sec.bloques||[]).find(x=>x.id===e.dataset.b);if(!b)return;confirmar(`¿Borrar el bloque "${b.titulo||BL[b.tipo][0]}"?`,'Se borra con todo lo que tiene. No se puede deshacer.','Borrar bloque',()=>{const s=clone(curSec());s.bloques=(s.bloques||[]).filter(x=>x.id!==b.id);putSec(S.v.id,s);});},
  item:e=>itemModal(e.dataset.b,e.dataset.i,e.dataset.lv),ver:e=>verItem(e.dataset.b,e.dataset.i),yaLo:e=>yaLo(e.dataset.b,e.dataset.i),alCarrito:e=>alCarrito(e.dataset.b,e.dataset.i),
- vista:e=>setVista(e.dataset.b,e.dataset.v),
+ grupoId:()=>grupoIdModal(),vista:e=>setVista(e.dataset.b,e.dataset.v),forma:e=>setForma(e.dataset.b,e.dataset.v),
  catLvl:e=>{S.cat.lvl=e.dataset.l;draw();},catAdd:e=>setProd(e.dataset.p,e.dataset.k,S.cat.lvl),prodCart:e=>prodCart(e.dataset.p,e.dataset.k),catAll:e=>catAll(e.dataset.p,+e.dataset.c,S.cat.lvl),
  catHide:e=>{S.catHide[e.dataset.p]=true;draw();},catShow:e=>{S.catHide[e.dataset.p]=false;draw();},
  prodChip:e=>prodChipModal(e.dataset.p,e.dataset.k),prodExtra:e=>prodExtraModal(e.dataset.p),prodClear:e=>prodClear(e.dataset.p),
@@ -1401,10 +1458,10 @@ app.addEventListener('dragend',()=>{$$('.dragging,.over').forEach(x=>x.classList
 app.addEventListener('dragleave',e=>{const z=e.target.closest&&e.target.closest('[data-drop]');if(z&&!(e.relatedTarget&&z.contains(e.relatedTarget)))z.classList.remove('over');});
 app.addEventListener('dragover',e=>{if(!drag)return;const z=e.target.closest('[data-drop]');if(!z||z.dataset.drop.split('|')[0]!==drag.split('|')[0])return;if(dragCat&&z.classList.contains('catw'))return;e.preventDefault();$$('.over').forEach(x=>{if(x!==z)x.classList.remove('over');});z.classList.add('over');});
 app.addEventListener('drop',e=>{if(!drag)return;const z=e.target.closest('[data-drop]');if(!z||(dragCat&&z.classList.contains('catw')))return;z.classList.remove('over');const [k,id]=drag.split('|'),[zk,lv]=z.dataset.drop.split('|');if(zk!==k)return;e.preventDefault();const bf=e.target.closest('[data-dnd]'),bid=bf&&z.contains(bf)?bf.dataset.dnd.split('|')[1]:null;drag=null;moveItem(k,id,lv,bid!==id?bid:null);});
-app.addEventListener('paste',e=>{const a=document.activeElement,z=a&&a.closest&&a.closest('[data-fdz]');if(!z||!S.assets)return;const fl=[...((e.clipboardData&&e.clipboardData.files)||[])].find(f=>f.type&&f.type.startsWith('image/'));if(!fl)return;e.preventDefault();heroUpload('portada',fl);});
+app.addEventListener('paste',e=>{const a=document.activeElement,z=a&&a.closest&&a.closest('[data-fdz]');if(!z||!S.assets)return;const fl=[...((e.clipboardData&&e.clipboardData.files)||[])].find(f=>f.type&&f.type.startsWith('image/'));if(!fl)return;e.preventDefault();heroUpload(z.dataset.fdz,fl);});
 app.addEventListener('dragover',e=>{const z=e.target.closest('[data-fdz]');if(z&&S.assets&&e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();z.classList.add('drop');}});
 app.addEventListener('dragleave',e=>{const z=e.target.closest('[data-fdz]');if(z&&!z.contains(e.relatedTarget))z.classList.remove('drop');});
-app.addEventListener('drop',e=>{const z=e.target.closest('[data-fdz]');if(!z)return;z.classList.remove('drop');const fl=[...((e.dataTransfer&&e.dataTransfer.files)||[])].find(f=>f.type&&f.type.startsWith('image/'));if(fl&&S.assets){e.preventDefault();e.stopPropagation();heroUpload('portada',fl);}});
+app.addEventListener('drop',e=>{const z=e.target.closest('[data-fdz]');if(!z)return;z.classList.remove('drop');const fl=[...((e.dataTransfer&&e.dataTransfer.files)||[])].find(f=>f.type&&f.type.startsWith('image/'));if(fl&&S.assets){e.preventDefault();e.stopPropagation();heroUpload(z.dataset.fdz,fl);}});
 if(matchMedia('(hover:hover) and (pointer:fine)').matches){
  app.addEventListener('mouseover',e=>{const t=e.target.closest('[data-pop]');if(!t)return;if(t===popFor){clearTimeout(popT);return;}clearTimeout(popT);popT=setTimeout(()=>showPop(t),260);});
  app.addEventListener('mouseout',e=>{const t=e.target.closest('[data-pop]');if(!t)return;const r=e.relatedTarget;if(r&&(t.contains(r)||(pop&&pop.contains(r))))return;clearTimeout(popT);popT=setTimeout(hidePop,200);});
@@ -1432,8 +1489,9 @@ async function start(){
  sub('c',db.collection('carrito'),s=>{S.cart=mapFrom(s,'carrito/',S.cart);ok('c')(s);if(S.cart.changed||first.c){first.c=0;render();}});
  sub('pal',db.collection('paleta'),s=>{S.pal=mapFrom(s,'paleta/',S.pal);if(S.pal.changed&&S.v.v==='ajustes')render();});
  sub('m',db.collection('marcas'),s=>{S.marcas=mapFrom(s,'marcas/',S.marcas);if(S.marcas.changed)render();});
- RT.onImg=()=>{render();$$('img[data-ref]:not([src])').forEach(im=>{const u=src(im.dataset.ref);if(u)im.src=u;});};RT.onStatus=syncChip;RT.onGone=(gid,why)=>{if(S.v.v==='grupo'&&S.v.id===gid)go({v:'grupos'});toast(why==='clave'?'Cambiaron la contraseña de un grupo. Pídela para volver a abrirlo.':'Un grupo que tenías abierto ya no existe.',6000);};
- syncChip(RT.status());syncSubs();render();setTimeout(quienAuto,1200);
+ sub('aj',db.collection('ajustes'),s=>{S.aj=mapFrom(s,'ajustes/',S.aj);applyBrand();if(S.aj.changed&&S.v.v==='ajustes')render();});
+ RT.onImg=()=>{render();$$('img[data-ref]:not([src])').forEach(im=>{const u=src(im.dataset.ref);if(u)im.src=u;});applyBrand();};RT.onStatus=syncChip;RT.onGone=(gid,why)=>{if(S.v.v==='grupo'&&S.v.id===gid)go({v:'grupos'});toast(why==='clave'?'Cambiaron la contraseña de un grupo. Pídela para volver a abrirlo.':'Un grupo que tenías abierto ya no existe.',6000);};
+ syncChip(RT.status());syncSubs();render();applyBrand();setTimeout(quienAuto,1200);
  try{history.scrollRestoration='manual';history.replaceState({rv:S.v,y:0},'');}catch(e){}addEventListener('popstate',onPop);setTimeout(ventanaRestore,600);}
 window.__regalosStart=start;
 })();
@@ -1443,7 +1501,7 @@ window.__regalosStart=start;
 const $=s=>document.querySelector(s),app=$('#app');
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ico=n=>`<i class="ti ${n}" aria-hidden="true"></i>`;
-const head=`<div class="gh0"><span class="logo">${ico('ti-gift')}</span><h1>Regalos entre amigos</h1></div>`;
+const head=`<div class="gh0"><span class="logo">${ico('ti-gift')}</span><h1>Regalos</h1></div>`;
 const show=h=>{app.innerHTML=`<section class="band gate"><div class="gc gw">${h}</div></section>`;};
 const field=(id,l,type='text',hint='',ac='off',v='')=>`<label class="f"><span>${l}</span>${hint?`<small class="hint">${hint}</small>`:''}<input id="${id}" type="${type}" autocomplete="${ac}" autocapitalize="off" spellcheck="false" value="${esc(v)}"></label>`;
 function go(){document.body.classList.remove('gating');RT.arrancar();window.__regalosStart();}
