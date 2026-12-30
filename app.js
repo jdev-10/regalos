@@ -1,4 +1,4 @@
-/* Regalos entre amigos · versión 1792374f22 */
+/* Regalos entre amigos · versión b5be4a9e06 */
 /* Regalos entre amigos · datos cifrados en GitHub.
    Todo se cifra y descifra dentro del dispositivo (AES-GCM 256). GitHub solo guarda datos ilegibles.
    - config.json (repositorio público): datos de acceso cifrados con la contraseña del grupo.
@@ -336,10 +336,10 @@ const PLANT=[
  {k:'animales',n:'Animales',i:'ti-paw',d:['colores','motivos','tipos'],b:[['tier','Animales favoritos'],['deseos','Lo que quiero']]},
  {k:'ropa',n:'Ropa y accesorios',i:'ti-shirt',d:['tallas','colores','motivos','tipos'],b:[['deseos','Lo que quiero'],['notas','Estilo que me gusta']]},
  {k:'belleza',n:'Belleza, perfumes y cuidado personal',i:'ti-brush',d:['alergias','colores','tipos'],b:[['tier','Aromas favoritos',F],['deseos','Productos que quiero'],['notas','Lo que no puedo usar']]},
- {k:'comida',n:'Comida',i:'ti-tools-kitchen-2',d:['alergias','tipos'],b:[['tier','Mis favoritos',F],['notas','Lo que no como']]},
- {k:'postres',n:'Postres',i:'ti-cake',d:['alergias','tipos'],b:[['tier','Mis favoritos',F],['notas','Lo que no como']]},
- {k:'bebidas',n:'Bebidas',i:'ti-cup',d:['alergias','tipos'],b:[['tier','Mis favoritas',F],['notas','Lo que no tomo']]},
- {k:'dulces',n:'Dulces',i:'ti-candy',d:['alergias','tipos'],b:[['tier','Mis favoritos',F],['notas','Lo que no como']]},
+ {k:'comida',n:'Comida',i:'ti-tools-kitchen-2',d:['alergias','tipos'],x:{prodOculto:true},b:[['tier','Mis favoritos',F],['notas','Lo que no como']]},
+ {k:'postres',n:'Postres',i:'ti-cake',d:['alergias','tipos'],x:{prodOculto:true},b:[['tier','Mis favoritos',F],['notas','Lo que no como']]},
+ {k:'bebidas',n:'Bebidas',i:'ti-cup',d:['alergias','tipos'],x:{prodOculto:true},b:[['tier','Mis favoritas',F],['notas','Lo que no tomo']]},
+ {k:'dulces',n:'Dulces',i:'ti-candy',d:['alergias','tipos'],x:{prodOculto:true},b:[['tier','Mis favoritos',F],['notas','Lo que no como']]},
  {k:'familia',n:'Familia',i:'ti-users',d:[],x:{prodOculto:true},b:[['texto','Mi familia',{estilo:'articulo'}],['texto','Quién es quién',{estilo:'tarjetas'}]]},
  {k:'otros',n:'Otros gustos',i:'ti-sparkles',d:DEFD,b:[['tier','Flores',F],['tier','Varios',F]]},
  {k:'blanco',n:'En blanco',i:'ti-sparkles',d:DEFD,b:[]}];
@@ -815,7 +815,8 @@ function applyBind(b,v,quiet){const pr=b.split(':'),sc=pr[0];
  if(sc==='row'){const T=bindTarget(pr[1]+':'+pr[2]);if(!T)return;const a=T.arr(),i=+pr[3];a[i]=a[i]||{};a[i][pr[4]]=v;T.save(quiet);return;}
  if(sc==='per'){const p=clone(PF(S.v.id));if(!p)return;const f=pr[1];
   if(f==='dia'||f==='mes'){const d=($('#gpDia')||{}).value||'',m=($('#gpMes')||{}).value||'';if(d&&m){if(new Date(2024,+m-1,+d).getMonth()!==+m-1){toast('Esa fecha no existe.');return;}p.cumple=`${m}-${d}`;}else if(!d&&!m)p.cumple='';else return;putPerfil(p);return;}
-  if(f==='dat'){const k=pr[2];if(!['ig','chino','mbti','mbtiV','sangre','medico','zodOff'].includes(k))return;const d={...(p.dat||{})};const x=k==='zodOff'?!!v:String(v).slice(0,k==='medico'?600:80);if(x===''||x===false)delete d[k];else d[k]=x;p.dat=d;quiet?putPerfilQ(p):putPerfil(p);return;}
+  if(f==='dat'){const k=pr[2];if(!['ig','chino','chinoEl','mbti','mbtiV','sangre','medico','zodOff'].includes(k))return;const d={...(p.dat||{})};const x=k==='zodOff'?!!v:String(v).slice(0,k==='medico'?600:80);if(x===''||x===false)delete d[k];else d[k]=x;p.dat=d;quiet?putPerfilQ(p):putPerfil(p);return;}
+  if(f==='red'){const i=+pr[2],k=pr[3],a=redesOf(p).map(r=>({...r}));if(!(i>=0&&i<a.length)||!['red','v'].includes(k))return;if(k==='red'&&!REDES[v])return;a[i][k]=String(v).slice(0,200);p.redes=a;if(p.dat&&p.dat.ig){p.dat={...p.dat};delete p.dat.ig;}quiet?putPerfilQ(p):putPerfil(p);return;}
   if(f==='apo'){const i=+pr[2],a=Array.isArray(p.apodos)?[...p.apodos]:[];if(!(i>=0&&i<a.length))return;a[i]=String(v).slice(0,40);p.apodos=a;quiet?putPerfilQ(p):putPerfil(p);return;}
   if(f==='nombre'){if(!v.trim())return;p.nombre=v;}else if(f==='notas')p.notas=v;else if(f==='fondo')p.fondo=hexOk(v)?v.toLowerCase():'';else return;
   quiet?putPerfilQ(p):putPerfil(p);return;}
@@ -850,38 +851,50 @@ function hLinks(list,sk){const l=list.map((x,i)=>[x,i]).filter(([x])=>url(x.url)
 const CHINO=['Rata','Buey','Tigre','Conejo','Dragón','Serpiente','Caballo','Cabra','Mono','Gallo','Perro','Cerdo'];
 const MBTI={INTJ:'Arquitecto',INTP:'Lógico',ENTJ:'Comandante',ENTP:'Innovador',INFJ:'Abogado',INFP:'Mediador',ENFJ:'Protagonista',ENFP:'Activista',ISTJ:'Logista',ISFJ:'Defensor',ESTJ:'Ejecutivo',ESFJ:'Cónsul',ISTP:'Virtuoso',ISFP:'Aventurero',ESTP:'Emprendedor',ESFP:'Animador'};
 const SANGRE=['A+','A−','B+','B−','AB+','AB−','O+','O−'];
+const CHINO_EL=['Madera','Fuego','Tierra','Metal','Agua'];
+const REDES={instagram:['Instagram','ti-brand-instagram',u=>`https://www.instagram.com/${u}/`],tiktok:['TikTok','ti-brand-tiktok',u=>`https://www.tiktok.com/@${u}`],x:['X (Twitter)','ti-brand-x',u=>`https://x.com/${u}`],facebook:['Facebook','ti-brand-facebook',u=>`https://www.facebook.com/${u}`],youtube:['YouTube','ti-brand-youtube',u=>`https://www.youtube.com/@${u}`],twitch:['Twitch','ti-brand-twitch',u=>`https://www.twitch.tv/${u}`],threads:['Threads','ti-brand-threads',u=>`https://www.threads.net/@${u}`],pinterest:['Pinterest','ti-brand-pinterest',u=>`https://www.pinterest.com/${u}/`],spotify:['Spotify','ti-brand-spotify',null],steam:['Steam','ti-brand-steam',null],discord:['Discord','ti-brand-discord',null],otra:['Otra','ti-link',null]};
+/* a profile's social networks (the old single Instagram field counts as the first one) */
+function redesOf(p){if(Array.isArray(p.redes))return p.redes.filter(r=>r&&REDES[r.red]);const ig=p.dat&&p.dat.ig;return ig?[{red:'instagram',v:ig}]:[];}
+function redLink(r){const R=REDES[r.red]||REDES.otra,v=String(r.v||'').trim();if(!v)return null;
+ if(/^https:\/\//i.test(v)){const u=url(v);if(!u)return null;let t=R[0];try{const q=new URL(u),seg=q.pathname.split('/').filter(Boolean)[0]||'';t=r.red==='otra'?q.hostname.replace(/^www\./,''):(R[2]&&/^@?[A-Za-z0-9._-]{1,40}$/.test(seg)?'@'+seg.replace(/^@/,''):R[0]);}catch(e){}return {i:R[1],n:R[0],href:u,t};}
+ const m=/instagram\.com\/([^/?#]+)/i.exec(v),us=(m?m[1]:v).replace(/^@+/,'');
+ if(R[2]&&/^[A-Za-z0-9._-]{1,40}$/.test(us))return {i:R[1],n:R[0],href:R[2](encodeURIComponent(us)),t:'@'+us};
+ return {i:R[1],n:R[0],href:null,t:v.slice(0,60)};}
+function redesHTML(p){const L=redesOf(p).map(redLink).filter(Boolean);if(!L.length)return '';
+ const a=l=>l.href?`<a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer" aria-label="${esc(l.n)}: ${esc(l.t)}">${l.t}</a>`:`<span>${esc(l.t)}</span>`;
+ if(L.length===1){const l=L[0];return `<div class="hdi">${ico(l.i)}<div><dt>${esc(l.n)}</dt><dd>${l.href?`<a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.t)}</a>`:esc(l.t)}</dd></div></div>`;}
+ return `<div class="hdi w">${ico('ti-at')}<div><dt>Redes sociales</dt><dd class="hrd">${L.map(l=>l.href?`<a class="hrl" href="${esc(l.href)}" target="_blank" rel="noopener noreferrer" title="${esc(l.n)}" aria-label="${esc(l.n)}: ${esc(l.t)}">${ico(l.i)} ${esc(l.t)}</a>`:`<span class="hrl" title="${esc(l.n)}">${ico(l.i)} ${esc(l.t)}</span>`).join('')}</dd></div></div>`;}
 function zodOf(c){const m=/^(\d{2})-(\d{2})$/.exec(c||'');if(!m)return null;const v=+m[1]*100+ +m[2];
  for(const [lim,k,n] of [[120,'ti-zodiac-capricorn','Capricornio'],[219,'ti-zodiac-aquarius','Acuario'],[321,'ti-zodiac-pisces','Piscis'],[420,'ti-zodiac-aries','Aries'],[521,'ti-zodiac-taurus','Tauro'],[621,'ti-zodiac-gemini','Géminis'],[723,'ti-zodiac-cancer','Cáncer'],[823,'ti-zodiac-leo','Leo'],[923,'ti-zodiac-virgo','Virgo'],[1023,'ti-zodiac-libra','Libra'],[1122,'ti-zodiac-scorpio','Escorpio'],[1222,'ti-zodiac-sagittarius','Sagitario'],[1300,'ti-zodiac-capricorn','Capricornio']])if(v<lim)return {k,n};return null;}
 function igUser(v){v=String(v||'').trim();const m=/instagram\.com\/([^/?#]+)/i.exec(v);if(m)v=m[1];v=v.replace(/^@+/,'');return /^[A-Za-z0-9._]{1,30}$/.test(v)?v:'';}
 const apodosOf=p=>(Array.isArray(p.apodos)?p.apodos:[]).map(x=>String(x||'').trim()).filter(Boolean);
-function datItems(p){const d=p.dat||{},o=[],z=!d.zodOff&&zodOf(p.cumple),ig=igUser(d.ig);
- if(ig)o.push(['ti-brand-instagram','Instagram','@'+ig,'https://www.instagram.com/'+encodeURIComponent(ig)+'/']);
+function datItems(p){const d=p.dat||{},o=[],z=!d.zodOff&&zodOf(p.cumple);
  if(z)o.push([z.k,'Signo zodiacal',z.n]);
- if(CHINO.includes(d.chino))o.push(['ti-yin-yang','Signo chino',d.chino]);
+ if(CHINO.includes(d.chino))o.push(['ti-yin-yang','Signo chino',d.chino+(CHINO_EL.includes(d.chinoEl)?' de '+d.chinoEl:'')]);
  if(MBTI[d.mbti])o.push(['ti-puzzle','Personalidad',d.mbti+(d.mbtiV==='A'||d.mbtiV==='T'?'-'+d.mbtiV:'')+' · '+MBTI[d.mbti]]);
  if(SANGRE.includes(d.sangre))o.push(['ti-droplet','Tipo de sangre',d.sangre]);
  if(String(d.medico||'').trim())o.push(['ti-first-aid-kit','Condiciones médicas',String(d.medico).trim(),null,1]);
  (Array.isArray(p.datos)?p.datos:[]).forEach(r=>{const e=String(r&&r.etq||'').trim(),v=String(r&&r.val||'').trim();if(e&&v)o.push(['ti-point',e,v]);});
  return o;}
-function datHTML(p){const o=datItems(p);if(!o.length)return '';
- return `<dl class="hdat">${o.map(([i,l,v,href,w])=>`<div class="hdi${w?' w':''}">${ico(i)}<div><dt>${esc(l)}</dt><dd>${href?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>`:esc(v)}</dd></div></div>`).join('')}</dl>`;}
+function datHTML(p){const o=datItems(p),rd=redesHTML(p);if(!o.length&&!rd)return '';
+ return `<dl class="hdat">${rd}${o.map(([i,l,v,href,w])=>`<div class="hdi${w?' w':''}">${ico(i)}<div><dt>${esc(l)}</dt><dd>${href?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(v)}</a>`:esc(v)}</dd></div></div>`).join('')}</dl>`;}
 function heroGen(p){const b=nextB(p.cumple),ap=apodosOf(p);
  return `<div class="hgx"><div class="hgen">${avatar(p,'pa')}<div class="hgt"><h1>${esc(p.nombre||'Sin nombre')}</h1>${ap.length?`<p class="hapo">También: ${ap.map(esc).join(' · ')}</p>`:''}<p class="hmeta">${b?`${ico('ti-cake')} ${esc(b.txt)} · ${b.days===0?'¡hoy es su cumpleaños!':corta(b)}`:'Sin fecha de cumpleaños'}</p>${hLinks(p.wishlists||[],'per')}</div></div>${datHTML(p)}</div>`;}
 const hbox=(cls,inner)=>`<div class="hbox${cls?' '+cls:''}">${inner}</div>`;
 function datEd(p){const d=p.dat||{},z=zodOf(p.cumple),sel=(id,b,list,cur,first)=>`<select id="${id}" data-b="${b}">${[['',first],...list].map(([v,n])=>`<option value="${esc(v)}"${v===(cur||'')?' selected':''}>${esc(n)}</option>`).join('')}</select>`;
  return hbox('hb-dat',`<div class="hf"><span>Datos</span><small>Todos son opcionales. Los que dejes vacíos no se muestran.</small><div class="hdg">
-<label class="hf2"><span>Instagram</span><input id="gpIg" class="htin" data-b="per:dat:ig" value="${esc(d.ig||'')}" placeholder="@usuario" maxlength="80" autocapitalize="off" spellcheck="false"></label>
+<div class="hf2 w"><span>Redes sociales</span><small class="hint">Escribe tu usuario (por ejemplo @diego) o pega el link de tu perfil.</small><div class="rdl">${redesOf(p).map((r,i)=>`<div class="rdr">${sel('gpRed'+i,'per:red:'+i+':red',Object.entries(REDES).map(([k,v])=>[k,v[0]]),r.red,'Red')}<input id="gpRedV${i}" data-b="per:red:${i}:v" value="${esc(r.v||'')}" placeholder="${REDES[r.red]&&REDES[r.red][2]?'@usuario':'Link (https://…)'}" maxlength="200" autocapitalize="off" spellcheck="false" aria-label="Usuario o link de ${esc((REDES[r.red]||REDES.otra)[0])}"><button type="button" class="ib" data-act="redDel" data-i="${i}" aria-label="Quitar esta red">${ico('ti-x')}</button></div>`).join('')}</div>${redesOf(p).length<12?`<button type="button" class="hbtn sm" data-act="redAdd">${ico('ti-plus')} Agregar red</button>`:''}</div>
 <div class="hf2"><span>Signo zodiacal</span><p class="hzv">${z?`${ico(z.k)} ${z.n} <small>(con tu cumpleaños)</small>`:'Se calcula solo cuando pones tu cumpleaños.'}</p>${z?`<label class="chk sm"><input type="checkbox" id="gpZod" data-b="per:dat:zodOff"${d.zodOff?' checked':''}> No mostrarlo</label>`:''}</div>
-<label class="hf2"><span>Signo chino</span>${sel('gpChino','per:dat:chino',CHINO.map(n=>[n,n]),d.chino,'Sin elegir')}</label>
+<div class="hf2"><span>Signo chino y su elemento</span><div class="two">${sel('gpChino','per:dat:chino',CHINO.map(n=>[n,n]),d.chino,'Signo')}${sel('gpChinoEl','per:dat:chinoEl',CHINO_EL.map(n=>[n,n]),d.chinoEl,'Elemento')}</div></div>
 <div class="hf2"><span>Personalidad (16 tipos)</span><div class="two">${sel('gpMbti','per:dat:mbti',Object.entries(MBTI).map(([k,n])=>[k,k+' · '+n]),d.mbti,'Sin elegir')}${sel('gpMbtiV','per:dat:mbtiV',[['A','-A (asertivo)'],['T','-T (cauteloso)']],d.mbtiV,'Sin -A/-T')}</div></div>
 <label class="hf2"><span>Tipo de sangre</span>${sel('gpSangre','per:dat:sangre',SANGRE.map(n=>[n,n]),d.sangre,'Sin elegir')}</label>
-<label class="hf2 w"><span>Condiciones médicas relevantes</span><textarea id="gpMed" class="htin" data-b="per:dat:medico" rows="2" maxlength="600" placeholder="Ej. asma, uso lentes de contacto…">${esc(d.medico||'')}</textarea></label>
+<label class="hf2 w"><span>Condiciones médicas relevantes</span><textarea id="gpMed" data-b="per:dat:medico" rows="2" maxlength="600" placeholder="Ej. asma, uso lentes de contacto…">${esc(d.medico||'')}</textarea></label>
 <div class="hf2 w"><span>Otros datos</span>${inlineRows('per:datos',Array.isArray(p.datos)?p.datos:[],[{k:'etq',ph:'Ej. Pronombres'},{k:'val',ph:'Ej. él'}],'Agregar dato','hbtn')}</div>
 </div></div>`);}
 function heroGenEd(p,mine){const [mm,dd]=(p.cumple||'-').split('-'),hasF=!!src(p.foto);
  return `<div class="hed g">
 ${hbox('hph',`<span class="hlb">Foto</span>${avatar(p,'pa')}<div class="hrow">${S.assets?`<label class="hbtn sm">${ico('ti-upload')} ${hasF?'Cambiar':'Subir'} foto<input type="file" accept="image/*" hidden data-up="foto"></label>`:''}${hasF?`<button class="hbtn sm" data-act="crop" data-w="foto">${ico('ti-crop')} Ajustar</button><button class="hbtn sm neg" data-act="imgDel" data-w="foto">${ico('ti-trash')} Quitar</button>`:''}</div>`)}
-${hbox('hb-apo',`<div class="hf"><span>Apodos</span><small>El de la estrella es el principal: se ve en Inicio y en los grupos. Los demás se ven en el perfil.</small><div class="apl">${[p.nombre||'',...(Array.isArray(p.apodos)?p.apodos:[])].map((v,i)=>`<div class="apr"><button type="button" class="apst${i===0?' on':''}" ${i===0?'aria-pressed="true" disabled':`data-act="apoMain" data-i="${i-1}" aria-pressed="false"`} aria-label="${i===0?'Apodo principal':'Hacer este el principal'}" title="${i===0?'Apodo principal':'Hacer este el principal'}">${ico('ti-star')}</button><input id="${i===0?'gpNom':'gpApo'+(i-1)}" class="htin" data-b="${i===0?'per:nombre':'per:apo:'+(i-1)}" value="${esc(v)}" placeholder="${i===0?'Tu nombre o apodo':'Otro apodo'}" maxlength="40" aria-label="${i===0?'Apodo principal':'Otro apodo'}">${i===0?'':`<button type="button" class="ib" data-act="apoDel" data-i="${i-1}" aria-label="Quitar apodo">${ico('ti-x')}</button>`}</div>`).join('')}</div>${(p.apodos||[]).length<6?`<button type="button" class="hbtn sm" data-act="apoAdd">${ico('ti-plus')} Agregar apodo</button>`:''}</div>`)}
+${hbox('hb-apo',`<div class="hf"><span>Apodos</span><small>El de la estrella es el principal: se ve en Inicio y en los grupos. Toca la estrella de otro para hacerlo el principal.</small><div class="apr"><span class="apst on" title="Apodo principal">${ico('ti-star')}</span><input id="gpNom" class="htin" data-b="per:nombre" value="${esc(p.nombre||'')}" placeholder="Tu nombre o apodo" maxlength="40" aria-label="Apodo principal"></div>${apodosOf(p).length?`<div class="apc" role="list" aria-label="Otros apodos">${apodosOf(p).map((v,i)=>`<span class="apchip" role="listitem"><button type="button" class="apcs" data-act="apoMain" data-i="${i}" title="Hacer principal" aria-label="Hacer principal a ${esc(v)}">${ico('ti-star')}</button><span class="apct">${esc(v)}</span><button type="button" class="apcx" data-act="apoDel" data-i="${i}" aria-label="Quitar ${esc(v)}">${ico('ti-x')}</button></span>`).join('')}</div>`:''}${apodosOf(p).length<10?`<div class="apadd"><input id="gpApoNew" placeholder="Otro apodo" maxlength="40" aria-label="Escribe otro apodo y presiona Enter"><button type="button" class="hbtn sm" data-act="apoAdd">${ico('ti-plus')} Agregar</button></div>`:''}</div>`)}
 ${hbox('',`<div class="hf"><span>Cumpleaños</span><small>Día y mes. El año no se pide.</small><div class="two"><select id="gpDia" data-b="per:dia" aria-label="Día">${[['','Día'],...Array.from({length:31},(_,i)=>[String(i+1).padStart(2,'0'),String(i+1)])].map(([k,n])=>`<option value="${k}" ${k===(dd||'')?'selected':''}>${n}</option>`).join('')}</select><select id="gpMes" data-b="per:mes" aria-label="Mes">${[['','Mes'],...MES.map((m,i)=>[String(i+1).padStart(2,'0'),m[0].toUpperCase()+m.slice(1)])].map(([k,n])=>`<option value="${k}" ${k===(mm||'')?'selected':''}>${n}</option>`).join('')}</select></div></div>`)}
 ${hbox('hb-wl',`<div class="hf"><span>Listas de deseos en tiendas</span><small>Listas que no son de un tema en particular, como tu wishlist de Amazon o de Steam. Con ${ico('ti-help')} puedes explicar paso a paso cómo comprarte algo ahí.</small>${inlineRows('per:wishlists',p.wishlists||[],[{k:'nombre',ph:'Ej. Amazon'},{k:'url',ph:'https://…',type:'url'}],'Agregar lista','hbtn',true)}</div>`)}
 ${datEd(p)}
@@ -1495,9 +1508,14 @@ const A={
  item:e=>itemModal(e.dataset.b,e.dataset.i,e.dataset.lv),ver:e=>verItem(e.dataset.b,e.dataset.i),yaLo:e=>yaLo(e.dataset.b,e.dataset.i),alCarrito:e=>alCarrito(e.dataset.b,e.dataset.i),
  grupoId:()=>grupoIdModal(),
  txEd:e=>txModal(e.dataset.b,e.dataset.i),txVer:e=>txVer(e.dataset.b,e.dataset.i,e.dataset.k),txSet:e=>setTx(e.dataset.b,e.dataset.k,e.dataset.v),
- apoAdd:()=>{const p=clone(PF(S.v.id));if(!p||!S.edit)return;const a=Array.isArray(p.apodos)?[...p.apodos]:[];if(a.length>=6){toast('Puedes tener hasta 6 apodos además del principal.');return;}a.push('');p.apodos=a;putPerfil(p);setTimeout(()=>{const el=$('#gpApo'+(a.length-1));if(el)el.focus();},60);},
- apoDel:e=>{const p=clone(PF(S.v.id));if(!p||!S.edit)return;const a=Array.isArray(p.apodos)?[...p.apodos]:[];a.splice(+e.dataset.i,1);p.apodos=a;putPerfil(p);},
- apoMain:e=>{const p=clone(PF(S.v.id));if(!p||!S.edit)return;const a=Array.isArray(p.apodos)?[...p.apodos]:[],i=+e.dataset.i,n=String(a[i]||'').trim();if(!n){toast('Escribe primero ese apodo.');return;}a[i]=p.nombre||'';p.nombre=n;p.apodos=a;putPerfil(p);toast(`Ahora "${n}" es tu apodo principal.`);},vista:e=>setVista(e.dataset.b,e.dataset.v),forma:e=>setForma(e.dataset.b,e.dataset.v),
+ apoAdd:()=>{const p=clone(PF(S.v.id));if(!p||!S.edit)return;const inp=$('#gpApoNew'),v=String(inp&&inp.value||'').trim().slice(0,40);if(!v){if(inp)inp.focus();return;}
+  const a=apodosOf(p);if(a.length>=10){toast('Puedes tener hasta 10 apodos además del principal.');return;}
+  if([p.nombre||'',...a].some(x=>x.toLowerCase()===v.toLowerCase())){toast('Ese apodo ya está.');return;}
+  a.push(v);p.apodos=a;putPerfil(p);setTimeout(()=>{const el=$('#gpApoNew');if(el)el.focus();},60);},
+ apoDel:e=>{const p=clone(PF(S.v.id));if(!p||!S.edit)return;const a=apodosOf(p);a.splice(+e.dataset.i,1);p.apodos=a;putPerfil(p);},
+ apoMain:e=>{const p=clone(PF(S.v.id));if(!p||!S.edit)return;const a=apodosOf(p),i=+e.dataset.i,n=a[i];if(!n)return;const old=String(p.nombre||'').trim();if(old)a[i]=old;else a.splice(i,1);p.nombre=n;p.apodos=a;putPerfil(p);toast(`Ahora "${n}" es el apodo principal.`);},
+ redAdd:()=>{const p=clone(PF(S.v.id));if(!p||!S.edit)return;const a=redesOf(p).map(r=>({...r}));if(a.length>=12)return;const usadas=a.map(r=>r.red);a.push({red:Object.keys(REDES).find(k=>!usadas.includes(k))||'otra',v:''});p.redes=a;if(p.dat&&p.dat.ig){p.dat={...p.dat};delete p.dat.ig;}putPerfil(p);setTimeout(()=>{const el=$('#gpRedV'+(a.length-1));if(el)el.focus();},60);},
+ redDel:e=>{const p=clone(PF(S.v.id));if(!p||!S.edit)return;const a=redesOf(p).map(r=>({...r}));a.splice(+e.dataset.i,1);p.redes=a;if(p.dat&&p.dat.ig){p.dat={...p.dat};delete p.dat.ig;}putPerfil(p);},vista:e=>setVista(e.dataset.b,e.dataset.v),forma:e=>setForma(e.dataset.b,e.dataset.v),
  catLvl:e=>{S.cat.lvl=e.dataset.l;draw();},catAdd:e=>setProd(e.dataset.p,e.dataset.k,S.cat.lvl),prodCart:e=>prodCart(e.dataset.p,e.dataset.k),catAll:e=>catAll(e.dataset.p,+e.dataset.c,S.cat.lvl),
  catHide:e=>{S.catHide[e.dataset.p]=true;draw();},catShow:e=>{S.catHide[e.dataset.p]=false;draw();},
  prodChip:e=>prodChipModal(e.dataset.p,e.dataset.k),prodExtra:e=>prodExtraModal(e.dataset.p),prodClear:e=>prodClear(e.dataset.p),
@@ -1540,6 +1558,8 @@ document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.close
 document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('.dcc[data-tip]');if(t)showTip(t,2200);},true);
 addEventListener('scroll',hideTip,{passive:true,capture:true});
 document.addEventListener('keydown',e=>{const t=e.target;
+ if(e.key==='Enter'&&t&&t.id==='gpApoNew'){e.preventDefault();A.apoAdd();return;}
+
  if(t&&t.dataset&&t.dataset.tag&&!t.closest('.mo')){if(e.key==='Enter'||e.key===','){e.preventDefault();const v=t.value.replace(/,$/,'').trim();t.value='';if(v)addTag(t.dataset.tag,v);return;}if(e.key==='Escape'){e.preventDefault();S.tagIn=null;draw();const b=$('[data-act=tagOpen]');if(b)b.focus();return;}if(e.key==='Backspace'&&!t.value){const [sc,f]=t.dataset.tag.split(':'),s=clone(curSec());if(sc==='sec'&&s&&(s[f]||[]).length){s[f].pop();putSec(S.v.id,s);}return;}}
  if(e.key==='Escape'&&S.ico&&!$('.mo')){e.preventDefault();S.ico=false;draw();const b=$('.icob');if(b)b.focus();return;}
  if((e.key==='Enter'||e.key===' ')&&t.matches&&t.matches('[role=button][data-act]')){e.preventDefault();t.click();}});
