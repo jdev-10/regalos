@@ -1,4 +1,4 @@
-/* Regalos entre amigos · versión 9cf22cdb62 */
+/* Regalos entre amigos · versión be6619a584 */
 /* Regalos entre amigos · datos cifrados en GitHub.
    Todo se cifra y descifra dentro del dispositivo (AES-GCM 256). GitHub solo guarda datos ilegibles.
    - config.json (repositorio público): datos de acceso cifrados con la contraseña del grupo.
@@ -354,7 +354,7 @@ const SWC=['','#e53935','#f06292','#fb8c00','#fdd835','#43a047','#26c6da','#1e88
 const LCOLS=[{k:'url',ph:'https://open.spotify.com/…',type:'url'},{k:'nombre',ph:'Nombre (opcional)'}];
 const DCOLS=[{k:'texto',ph:'Ej. Dulcería del centro, la de toldo verde'},{k:'url',ph:'Link (opcional)',type:'url'}];
 
-const S={db:null,user:null,assets:null,dl:null,me:null,owner:false,write:false,aj:new Map(),perf:new Map(),secs:{},sr:{},grupos:new Map(),cart:new Map(),pal:new Map(),marcas:new Map(),ready:{p:0,g:0,c:0},slow:false,err:'',v:{v:'home'},edit:false,d:null,saving:false,pend:new Set(),dk:new Set(),ico:false,tagIn:null,cat:{lvl:'encanta',q:''},catHide:{},hl:null};
+const S={db:null,user:null,assets:null,dl:null,me:null,owner:false,write:false,aj:new Map(),sug:new Map(),perf:new Map(),secs:{},sr:{},grupos:new Map(),cart:new Map(),pal:new Map(),marcas:new Map(),ready:{p:0,g:0,c:0},slow:false,err:'',v:{v:'home'},edit:false,d:null,saving:false,pend:new Set(),dk:new Set(),ico:false,tagIn:null,cat:{lvl:'encanta',q:''},catHide:{},hl:null};
 const subs={},dirty=new Set(),Q={};
 
 /* ---------- helpers ---------- */
@@ -419,7 +419,7 @@ const dondeOf=(x,T)=>x.donde&&x.donde.length?x.donde.filter(d=>d.texto||url(d.ur
 const heroLinks=sec=>[...(Array.isArray(sec.links)?sec.links:[]),...(sec.bloques||[]).filter(b=>b.tipo==='links').flatMap(b=>(b.items||[]).map(x=>({url:x.url||'',nombre:x.nombre||''})))];
 const VIS=['mosaico','fichas','lista'];
 function vistaOf(pid,b){let v=null;try{v=localStorage.getItem(`regalos.vista.${pid}.${b.id}`);}catch(e){}return VIS.includes(v)?v:(VIS.includes(b.vista)?b.vista:'mosaico');}
-function getB(bid){const p=PF(S.v.id);if(!p)return null;if(bid==='m')return p.motivos?{...p.motivos,id:'m',tipo:'tier'}:null;const s=curSec();return s?(s.bloques||[]).find(x=>x.id===bid):null;}
+function getB(bid){const p=PF(S.v.id);if(!p)return null;if(bid==='s')return sugB();if(bid==='m')return p.motivos?{...p.motivos,id:'m',tipo:'tier'}:null;const s=curSec();return s?(s.bloques||[]).find(x=>x.id===bid):null;}
 function colorNotes(it){const out=[],same=(a,b)=>a.hex.toLowerCase()===b.hex.toLowerCase()||(!!a.nombre&&String(a.nombre).toLowerCase()===String(b.nombre||'').toLowerCase());
  const sg=it.filter(x=>partes(x).length===1),cb=it.filter(x=>partes(x).length>1);
  sg.forEach(s=>{const sp=partes(s)[0],sNo=s.nivel==='nomegusta';cb.forEach(c=>{const cp=partes(c);if(!cp.some(q=>same(q,sp)))return;const cNo=c.nivel==='nomegusta';if(sNo===cNo)return;const o=cp.filter(q=>!same(q,sp)).map(q=>q.nombre||q.hex).join(' y ');const n=sp.nombre||sp.hex;out.push(sNo?`${n} solo no, pero combinado con ${o} sí`:`${n} sí, pero no combinado con ${o}`);});});
@@ -579,6 +579,11 @@ function ventanaRestore(){let o=null;try{o=JSON.parse(localStorage.getItem(VK)||
  if(!o||!o.data||!o.pid||Date.now()-(o.t||0)>7*864e5){if(o)drop();return;}
  const later=()=>{if(++vTry<50)setTimeout(ventanaRestore,400);};
  const p=S.perf.get(o.pid);
+ if(o.k==='sug'){if(!S.ready.p||!p||(o.me&&S.me&&o.me!==S.me)||$('.mo')){if(S.ready.p&&!p&&vTry>10){drop();return;}later();return;}
+  if(o.sid&&!S.sug.has(o.sid)){if(vTry>20){drop();return;}later();return;}
+  if(S.v.v!=='perfil'||S.v.id!==o.pid||(S.v.tab||'general')!==o.tab)go({v:'perfil',id:o.pid,tab:o.tab},true);
+  if(o.tab!=='general'&&!curSec()){if(S.sr[o.pid]&&vTry>20){drop();return;}later();return;}
+  sugModal(o.sid||undefined,o.data);return;}
  if(!S.ready.p||!p||!canEdit(p)||(o.me&&S.me&&o.me!==S.me)||$('.mo')){if(S.ready.p&&!p&&vTry>10){drop();return;}later();return;}
  if(S.v.v!=='perfil'||S.v.id!==o.pid||(S.v.tab||'general')!==o.tab)go({v:'perfil',id:o.pid,tab:o.tab},true);
  if(!S.edit)startEdit();
@@ -606,6 +611,7 @@ async function commitDraft(){const d=S.d;if(!d||S.saving)return false;
  try{for(const [k,path,data] of W){dirty.add(path);try{if(data===null)await S.db.doc(path).delete();else await S.db.doc(path).set(data);}finally{dirty.delete(path);}
    if(k==='p'){d.base.p=stable(data);S.perf.set(d.pid,{...clone(data),id:d.pid});}
    else{const m=S.secs[d.pid]||(S.secs[d.pid]=new Map());if(data===null){d.base.secs.delete(k);m.delete(k);}else{d.base.secs.set(k,stable(data));m.set(k,{...clone(data),id:k});}}}
+  W.forEach(([k,,data])=>{if(data===null&&k!=='p')[...S.sug.values()].filter(s=>s.pid===d.pid&&s.sec===k).forEach(s=>{S.sug.delete(s.id);remove('sugerencias/'+s.id);});});
   endEdit();draw();toast('Cambios guardados');return true;}
  catch(e){S.saving=false;fail(e);keepDraft(true);draw();return false;}}
 function choqueModal(d,cho){const p=S.perf.get(d.pid)||d.p,nm=esc(p.nombre||'este perfil');
@@ -716,6 +722,7 @@ function draw(){hidePop();hideTip();let h;
  const v=S.v.v,mine=v==='perfil'&&S.v.id===S.me;
  $$('.nb').forEach(b=>{const k=b.dataset.v;b.classList.toggle('on',k===v||(k==='grupos'&&v==='grupo')||(k==='yo'&&mine)||(k==='home'&&v==='perfil'&&!mine));});
  $('#fab').hidden=!(v==='perfil'&&!S.edit&&S.v.tab&&S.v.tab!=='general'&&S.perf.has(S.v.id));
+ {const fs=$('#fabSug');if(fs){fs.hidden=!(v==='perfil'&&S.perf.has(S.v.id)&&sugPuede(PF(S.v.id)));fs.classList.toggle('sgg',(S.v.tab||'general')==='general');}}syncBell();
  {const ne=$('#navEd'),pp=v==='perfil'&&S.perf.has(S.v.id)?PF(S.v.id):null,show=!!(pp&&!S.edit&&canEdit(pp));if(ne){ne.hidden=!show;if(show){const t=pp.id===S.me?'Editar mi perfil':'Editar el perfil de '+(pp.nombre||'');ne.title=t;ne.setAttribute('aria-label',t);}}}}
 function vErr(){return `<section class="band load"><div>${giftArt()}<h2>${S.err==='revoked'?'No se pueden cargar los datos en este momento':'No se pudo abrir la página'}</h2><p class="mu">${S.err==='revoked'?'Inténtalo más tarde.':'Recarga la página. Si sigue igual, avísale a quien la administra.'}</p></div></section>`;}
 
@@ -746,7 +753,7 @@ function fichaBody(b,x){const no=b&&b.tipo==='tier'&&x.nivel==='nomegusta';let h
  h+=dondeHTML(dondeOf(x,b&&b.tipo));
  const vs=(x.vars||[]).filter(v=>v.nombre||v.img);
  if(vs.length)h+=`<div class="fq"><span>Versiones específicas</span><div class="vs">${vs.map(v=>`<div class="vr2"><span class="vim">${src(v.img)?imgTag(v.img,v.imgPos):ico('ti-photo')}</span><span><b>${esc(v.nombre)}</b>${v.detalle?`<small>${esc(v.detalle)}</small>`:''}${fmtPrecio(v)?`<small class="prv">${esc(fmtPrecio(v))}</small>`:''}${v.lugar||url(v.url)?`<small>${ico('ti-map-pin')} ${url(v.url)?`<a href="${esc(url(v.url))}" target="_blank" rel="noopener">${esc(v.lugar||host(v.url))}</a>`:esc(v.lugar)}</small>`:''}</span></div>`).join('')}</div></div>`;
- return h;}
+ return h+sugDeHTML(x);}
 function dondeHTML(dn){return dn.length?`<div class="fq"><span>Dónde comprarlo</span><ul class="dnl">${dn.map(d=>`<li>${ico(url(d.url)?'ti-external-link':'ti-map-pin')}<span>${url(d.url)?`<a href="${esc(url(d.url))}" target="_blank" rel="noopener">${esc(d.texto||host(d.url))}</a>`:esc(d.texto)}</span></li>`).join('')}</ul></div>`:'';}
 const isRef=r=>typeof r==='string'&&r.startsWith('a:');
 function slideRefs(x){const out=[];[x.imgH||x.img,...(x.fotos||[]).map(f=>f&&f.img)].forEach(r=>{if(isRef(r)&&!out.includes(r))out.push(r);});return out;}
@@ -764,7 +771,7 @@ function wireSld(el){if(el._w)return;el._w=1;slideGo(el,0);if(+el.dataset.n<2)re
  let x0=null;el.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;},{passive:true});el.addEventListener('touchend',e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(dx)>40)slideGo(el,+el.dataset.i+(dx<0?1:-1));});}
 function wireSlides(w){const el=$('.sld',w);if(!el)return;wireSld(el);if(+el.dataset.n<2)return;
  w.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,select'))return;if(e.key==='ArrowRight'){slideGo(el,+el.dataset.i+1);e.preventDefault();}if(e.key==='ArrowLeft'){slideGo(el,+el.dataset.i-1);e.preventDefault();}});}
-function fichaFull(b,x,inModal){return `${slidesHTML(x,!!inModal)}<div class="fxh"><span class="fxn"><b>${esc(x.nombre||'Sin nombre')}</b>${x.de?`<small>${esc(x.de)}</small>`:''}</span>${lvPill(b,x)}</div>${fichaBody(b,x)||'<p class="mu" style="margin:6px 0 0;font-size:14px">Sin más detalles todavía.</p>'}`;}
+function fichaFull(b,x,inModal){if(b&&b.id==='s')return sugFull(x,inModal);return `${slidesHTML(x,!!inModal)}<div class="fxh"><span class="fxn"><b>${esc(x.nombre||'Sin nombre')}</b>${x.de?`<small>${esc(x.de)}</small>`:''}</span>${lvPill(b,x)}</div>${fichaBody(b,x)||'<p class="mu" style="margin:6px 0 0;font-size:14px">Sin más detalles todavía.</p>'}`;}
 function fichasHTML(b,items,ed){const bid=esc(b.id),gal=b.tipo==='galeria'&&!sqOf(b);
  const card=x=>`<article class="fx" ${ed?`draggable="true" data-dnd="${bid}|${esc(x.id)}" data-act="item" data-b="${bid}" data-i="${esc(x.id)}" role="button" tabindex="0"`:`data-act="ver" data-b="${bid}" data-i="${esc(x.id)}"`}><div class="fxi${gal?' g':''}">${src(x.img)?imgTag(x.img,x.imgPos):(gal?ico('ti-photo'):`<b>${ini(x.nombre)}</b>`)}${ed?'':stBadge(S.v.id,(S.v.tab||'general')+':'+x.id,x)}</div><div><div class="fxh"><span class="fxn"><b>${esc(x.nombre||'Sin nombre')}</b>${x.de?`<small>${esc(x.de)}</small>`:''}</span></div>${fichaBody(b,x)}</div></article>`;
  const add=ed?`<button class="addt fxadd" data-act="item" data-b="${bid}">${ico('ti-plus')}<span>Agregar</span></button>`:'';
@@ -966,7 +973,8 @@ ${card('Colores',(ed?`<div class="bctl">${modeSw('c',cm)}</div><p class="hint">$
 ${card('Otras cosas favoritas',(ed||!mb2.items.length?'<p class="hint">Animales, frutas, estrellas, personajes… cosas que te gustan y que pueden estar en cualquier producto (por ejemplo, un llavero de zorro).</p>':'')+(mb2.items.length||ed?blockBody(p,null,mb2,ed):empty('Todavía no hay nada aquí.')),1,mb2.items.length||ed?vistaSw(mb2,ed?(mb2.vista||'mosaico'):vistaOf(p.id,mb2),ed):'')}
 ${card('Notas',ed?`<p class="hint">Cualquier otra cosa que tus amigos deban saber.</p><textarea id="gpNotas" data-b="per:notas" rows="4" placeholder="Ej. Prefiero cosas hechas a mano">${esc(p.notas)}</textarea>`:(p.notas?`<p class="pre">${esc(p.notas)}</p>`:empty('Sin notas.')),1)}
 ${card('Productos que me gustarían',prodBlockHTML(p,null,ed),1)}
-${recibidosHTML(p)}</div>`;}
+${recibidosHTML(p)}
+${ed?'':sugBlk(p,null)}</div>`;}
 function datoBody(p,sec,k){
  if(k==='colores'){const c=p.colores||{},all=c.items||[],its=all.filter(x=>partes(x).length),notes=colorNotes(all);if(!its.length)return '<p class="mu">Sin colores.</p>';
   let gr;if(c.modo!=='ranking')gr=LV.map(lv=>[NIVN[lv],lv,its.filter(x=>lvOf(x)===lv),0]);
@@ -989,7 +997,8 @@ function vSeccion(p,sec,ed){
  if(!sec)return `<div class="band">${empty('Cargando sección…')}</div>`;
  const bl=(sec.bloques||[]).filter(b=>b.tipo!=='links'),blocks=bl.map((b,i)=>blkHTML(p,sec,b,i,bl.length,ed)).join(''),prods=prodBlockHTML(p,sec,ed);
  const main=`${blocks||(ed?empty('Esta sección no tiene bloques. Agrega uno para empezar.'):'')}${ed?`<button class="b addb" data-act="nuevoBloque">${ico('ti-plus')} Agregar bloque</button>`:''}${prods?`<section class="blk prods${sec.prodOculto?' off':''}" data-ank="prods"><div class="bh"><h3>Productos de este tema que me gustarían</h3></div>${prods}</section>`:''}${!blocks&&!prods&&!ed?empty('Esta sección todavía está vacía.'):''}`;
- return `<div class="band split${ed?' ed':''}"><div>${main}</div><aside class="sd" aria-label="Datos clave"><h3>${ico('ti-info-circle')} Datos clave</h3>${datosHTML(p,sec)}</aside></div>`;}
+ const sb=!ed&&sugPuede(p);
+ return `<div class="band split${ed?' ed':''}"><div>${main}${sugBlk(p,sec)}</div><div class="sdw${sb?' sb':''}"><aside class="sd" aria-label="Datos clave"><h3>${ico('ti-info-circle')} Datos clave</h3>${datosHTML(p,sec)}</aside>${sb?sugBtn():''}</div></div>`;}
 /* cover shape of a gallery block: tall like a movie poster, or square like an album */
 const sqOf=b=>b&&b.tipo==='galeria'&&b.portada==='cuadrada';
 const portSw=b=>`<div class="vsw"><span class="vl">Portada</span><div class="seg sm" role="group" aria-label="Forma de la portada">${[['poster','Póster','ti-rectangle-vertical'],['cuadrada','Cuadrada','ti-square']].map(([v,n,i])=>{const on=(sqOf(b)?'cuadrada':'poster')===v;return `<button class="${on?'on':''}" data-act="forma" data-b="${esc(b.id)}" data-v="${v}" aria-pressed="${on}">${ico(i)} ${n}</button>`;}).join('')}</div></div>`;
@@ -1036,8 +1045,9 @@ function txEntry(b,x,ed,bid){const ok=txOk(x),ls=linksOf(x),fo=txFotos(b,x,bid,e
  const txt=String(x.texto||'').trim()?`<div class="txt">${txtHTML(x.texto)}</div>`:(ed&&!ok?`<p class="txv">${esc(x.ayuda||'Sin escribir todavía.')} Toca para escribir.</p>`:'');
  const lk=ls.length?`<div class="fl">${ls.map(l=>{const pl=plat(l.url);return `<a class="lk" href="${esc(url(l.url))}" target="_blank" rel="noopener noreferrer">${ico(pl.i)} ${esc(l.nombre||pl.n)}</a>`;}).join('')}</div>`:'';
  const at=ed?`draggable="true" data-dnd="${bid}|${esc(x.id)}" data-act="txEd" data-b="${bid}" data-i="${esc(x.id)}" role="button" tabindex="0" aria-label="Editar ${esc(x.titulo||'entrada')}"`:'';
- if(b.estilo==='articulo')return `<article class="txe art${ok?'':' vac'}${fo?' hf':''}" data-ank="i:${bid}|${esc(x.id)}" ${at}><div class="txb">${head}${txt}${lk}</div>${fo}</article>`;
- return `<article class="txe card${ok?'':' vac'}" data-ank="i:${bid}|${esc(x.id)}" ${at}>${head}${txt}${fo}${lk}</article>`;}
+ const sg=sugDeHTML(x);
+ if(b.estilo==='articulo')return `<article class="txe art${ok?'':' vac'}${fo?' hf':''}" data-ank="i:${bid}|${esc(x.id)}" ${at}><div class="txb">${head}${txt}${lk}${sg}</div>${fo}</article>`;
+ return `<article class="txe card${ok?'':' vac'}" data-ank="i:${bid}|${esc(x.id)}" ${at}>${head}${txt}${fo}${lk}${sg}</article>`;}
 function textoBody(b,ed){const bid=esc(b.id),items=(b.items||[]).filter(x=>ed||txOk(x));
  return `<div class="${b.estilo==='articulo'?'txl':'txg'}" data-drop="${bid}|g">${items.map(x=>txEntry(b,x,ed,bid)).join('')}${ed?`<button class="addt txadd" data-act="txEd" data-b="${bid}">${ico('ti-plus')}<span>Agregar entrada</span></button>`:''}</div>`;}
 const txSw=b=>[['estilo','Estilo',[['tarjetas','Tarjetas','ti-layout-cards'],['articulo','Artículo','ti-article']],b.estilo==='articulo'?'articulo':'tarjetas'],['fotos','Fotos',[['grid','Cuadrícula','ti-layout-grid'],['slide','Slideshow','ti-slideshow']],b.fotos==='slide'?'slide':'grid']]
@@ -1071,6 +1081,119 @@ function wish(p,sec,b,x,ed){
   if(mine&&S.write)acts+=`<button class="b sm" data-act="yaLo" data-b="${bid}" data-i="${iid}">${x.yaLoTengo?'Ya no lo tengo':'Ya lo tengo'}</button>`;
   else if(!mine&&S.write&&S.me&&!x.yaLoTengo&&addOk(st))acts+=`<button class="b sm${again(st)?'':' p'}" data-act="alCarrito" data-b="${bid}" data-i="${iid}">${ico('ti-shopping-cart-plus')} ${again(st)?'Agregar otro':'Al carrito'}</button>`;}
  return `<article class="wc" data-ank="i:${bid}|${iid}" ${ed?`draggable="true" data-dnd="${bid}|${iid}" data-act="item" data-b="${bid}" data-i="${iid}" role="button" tabindex="0"`:''}><div class="wi">${pic(x.img,x.nombre,x.imgPos)}${st?`<span class="pill st-${st[0]}">${ico(st[2])} ${st[1]}</span>`:''}</div><div class="wb"><b>${esc(x.nombre||'Sin nombre')}</b>${preciosOf(x).some(q=>q.tienda||q.desc)||preciosOf(x).length>1?preciosHTML(x):fmtPrecio(x)?`<span class="pr">${esc(fmtPrecio(x))}</span>`:''}${tagsHTML(x)}${PRIN[x.prioridad]||descTxt(x)?`<span class="pris">${PRIN[x.prioridad]?`<span class="pri p-${x.prioridad}">${PRIN[x.prioridad]}</span>`:''}${descPill(x)}</span>`:''}${x.nota?`<p>${esc(x.nota)}</p>`:''}${dondeHTML(dondeOf(x,'deseos'))}${acts?`<div class="wa">${acts}</div>`:''}</div></article>`;}
+/* ---------- suggestions ----------
+   Cada sugerencia es un documento aparte (sugerencias/<id>), no parte de la sección: así no choca con el
+   borrador del modo edición. Campos: pid (perfil), sec ('general' o id de sección), secT (título de la
+   sección al crearla), tipo ('ficha' o 'texto'), por / porN (quién la dejó), t (creada), te (editada),
+   visto (cuándo la abrió el dueño; 0 = nueva), conoce (el dueño ya lo conoce), y el contenido. */
+const SGF=6;
+const sugDe=(pid,tab)=>[...S.sug.values()].filter(s=>s.pid===pid&&(s.sec||'general')===tab).sort((a,b)=>(b.t||0)-(a.t||0));
+const sugPor=s=>(S.perf.get(s.por)||{}).nombre||s.porN||'Alguien';
+const sugSecN=s=>s.sec==='general'?'General':((S.secs[s.pid]&&S.secs[s.pid].get(s.sec))||{}).titulo||s.secT||'una sección';
+/* the form follows the section: fichas where there are galleries, tier lists or wish lists; text where there are only text blocks */
+function sugTipo(sec){if(!sec)return 'texto';const bl=sec.bloques||[];return bl.some(b=>b.tipo==='galeria'||b.tipo==='tier'||b.tipo==='deseos')||!bl.some(b=>b.tipo==='texto')?'ficha':'texto';}
+const sugSq=sec=>{const g=((sec&&sec.bloques)||[]).find(b=>b.tipo==='galeria');return g?sqOf(g):true;};
+function fechaC(t){if(!t)return '';const d=new Date(t),h=new Date();h.setHours(0,0,0,0);const d0=new Date(d);d0.setHours(0,0,0,0);const n=Math.round((h-d0)/864e5);
+ if(n<=0)return 'hoy';if(n===1)return 'ayer';if(n<7)return `hace ${n} días`;return `${d.getDate()} de ${MES[d.getMonth()]}${d.getFullYear()!==h.getFullYear()?' de '+d.getFullYear():''}`;}
+const sugPuede=p=>!!p&&S.write&&p.id!==S.me&&!S.edit;
+const sugBtn=()=>`<button class="b sgb" data-act="sugNueva">${ico('ti-mailbox')} Dejar sugerencia</button>`;
+function sugPills(s){return `${s.pid===S.me&&!s.visto?`<span class="pill sgn">${ico('ti-sparkles')} Nueva</span>`:''}${s.conoce?`<span class="pill sgk">${ico('ti-eye-check')} Sí lo conoce</span>`:''}`;}
+const sugMeta=s=>`<p class="sgm">${ico('ti-mailbox')} Sugerido por <b>${esc(sugPor(s))}</b> · ${esc(fechaC(s.t))}${s.te?' · editada':''}</p>`;
+function sugLinks(s){const ls=linksOf(s);return ls.length?`<div class="fq"><span>Para conocerlo</span><div class="fl">${ls.map(l=>{const pl=plat(l.url);return `<a class="lk" href="${esc(url(l.url))}" target="_blank" rel="noopener noreferrer">${ico(pl.i)} ${esc(l.nombre||pl.n)}</a>`;}).join('')}</div></div>`:'';}
+/* the whole suggestion, as in an open ficha (also used by the quick view on hover) */
+function sugFull(s,inModal){
+ if(s.tipo==='texto'){const f=txFo(s);return `${f.length?slidesHTML({nombre:s.titulo||'',fotos:f},!!inModal):''}<div class="fxh"><span class="fxn"><b>${esc(s.titulo||'Sugerencia')}</b></span>${sugPills(s)}</div>${sugMeta(s)}${String(s.texto||'').trim()?`<div class="txt">${txtHTML(s.texto)}</div>`:''}${sugLinks(s)}`;}
+ return `${slidesHTML(s,!!inModal)}<div class="fxh"><span class="fxn"><b>${esc(s.nombre||'Sin nombre')}</b>${s.de?`<small>${esc(s.de)}</small>`:''}</span>${sugPills(s)}</div>${sugMeta(s)}${s.nota?`<div class="fq"><span>Por qué lo recomienda</span><p>${esc(s.nota)}</p></div>`:''}${sugLinks(s)}`;}
+/* pseudo block 's' so the hover quick view (showPop → getB) works with suggestions */
+function sugB(){const p=PF(S.v.id);if(!p)return null;const tab=S.v.tab||'general';return {id:'s',tipo:'galeria',items:sugDe(p.id,tab)};}
+/* "Sugerencias" block at the end of a section (or of the general tab) */
+function sugBlk(p,sec){if(S.edit)return '';const tab=sec?sec.id:'general',L=sugDe(p.id,tab);if(!L.length)return '';
+ const own=p.id===S.me,nn=own?L.filter(s=>!s.visto).length:0,fi=L.filter(s=>s.tipo!=='texto'),tx=L.filter(s=>s.tipo==='texto');
+ const b={id:'s',tipo:'galeria',vista:'mosaico'},vis=vistaOf(p.id,b),sq=sugSq(sec),g=!sq;
+ const at=s=>`data-act="sugVer" data-i="${esc(s.id)}" role="button" tabindex="0"`;
+ const bad=s=>(s.pid===S.me&&!s.visto)||s.conoce?`<span class="sgbd">${s.pid===S.me&&!s.visto?`<span class="sgnw">Nueva</span>`:''}${s.conoce?`<span class="sgey" title="Sí lo conoce" aria-label="Sí lo conoce">${ico('ti-eye-check')}</span>`:''}</span>`:'';
+ const by=s=>`<small class="sgby">${ico('ti-mailbox')} ${esc(sugPor(s))}</small>`;
+ let body='';
+ if(fi.length){
+  if(vis==='lista')body+=`<div class="lst">${fi.map(s=>{const ls=linksOf(s).slice(0,3),more=linksOf(s).length-ls.length;return `<div class="lr sgr" data-ank="i:s|${esc(s.id)}" ${at(s)}><span class="lri${g?' g':''}">${src(s.img)?imgTag(s.img,s.imgPos):ico('ti-photo')}</span><span class="lrt"><b>${esc(s.nombre||'Sin nombre')}</b>${s.de?`<small>${esc(s.de)}</small>`:''}${by(s)}</span>${sugPills(s)}${ls.length?`<span class="lra">${ls.map(l=>linkBtn(l,s)).join('')}${more>0?`<span class="lrm">+${more}</span>`:''}</span>`:''}</div>`;}).join('')}</div>`;
+  else if(vis==='fichas')body+=`<div class="fxg">${fi.map(s=>`<article class="fx sgx" data-ank="i:s|${esc(s.id)}" ${at(s)}><div class="fxi${g?' g':''}">${src(s.img)?imgTag(s.img,s.imgPos):(g?ico('ti-photo'):`<b>${ini(s.nombre)}</b>`)}</div><div><div class="fxh"><span class="fxn"><b>${esc(s.nombre||'Sin nombre')}</b>${s.de?`<small>${esc(s.de)}</small>`:''}</span>${sugPills(s)}</div>${sugMeta(s)}${s.nota?`<div class="fq"><span>Por qué lo recomienda</span><p>${esc(s.nota)}</p></div>`:''}</div></article>`).join('')}</div>`;
+  else body+=`<div class="gal${sq?' sq':''}">${fi.map(s=>`<figure class="pt sgt" data-ank="i:s|${esc(s.id)}" ${at(s)} data-pop data-b="s"><div class="pi">${pic(s.img,s.nombre,s.imgPos)}${bad(s)}</div><figcaption>${esc(s.nombre||'Sin nombre')}${s.de?`<small>${esc(s.de)}</small>`:''}${by(s)}</figcaption></figure>`).join('')}</div>`;}
+ if(tx.length)body+=`<div class="txg">${tx.map(s=>`<article class="txe card sgx" data-ank="i:s|${esc(s.id)}" ${at(s)}><h4>${esc(s.titulo||'Sugerencia')}</h4>${sugPills(s)?`<div class="sgpl">${sugPills(s)}</div>`:''}${String(s.texto||'').trim()?`<div class="txt">${txtHTML(s.texto)}</div>`:''}${txFotos({fotos:'grid'},s,'s',true)}${by(s)}</article>`).join('')}</div>`;
+ const h=`${ico('ti-mailbox')} Sugerencias <span class="sgc">${L.length}</span>${nn?`<span class="pill sgn">${nn===1?'1 nueva':nn+' nuevas'}</span>`:''}`,sw=fi.length?vistaSw(b,vis,false):'';
+ return sec?`<section class="blk sgblk" data-ank="b:s"><div class="bh"><h3>${h}</h3>${sw}</div>${body}</section>`
+  :`<article class="gc full sgblk" data-ank="g:Sugerencias"><div class="gh"><h2>${h}</h2>${sw}</div>${body}</article>`;}
+
+/* leave or edit a suggestion */
+function sugModal(sid,dd){const pid=S.v.id,p=PF(pid);if(!p||S.v.v!=='perfil')return;
+ const old=sid?S.sug.get(sid):null;if(sid&&(!old||old.por!==S.me))return;
+ if(!old){if(!S.me||!S.perf.has(S.me)){quienModal();return;}if(!sugPuede(p))return;}
+ const tab=old?old.sec:(S.v.tab||'general'),sec=tab==='general'?null:((SM(pid)&&SM(pid).get(tab))||null);
+ if(tab!=='general'&&!sec&&!old){toast('Espera a que cargue la sección.');return;}
+ const tipo=old?old.tipo:sugTipo(sec),x=old||{},xv=dd?{...x,...dd}:x,ls=xv._lRaw||linksOf(xv),fi=tipo!=='texto';
+ const dond=sec?`la sección "${esc(sec.titulo||'Sin título')}"`:'su pestaña General';
+ let body=old?'':`<p class="hint" style="margin:0">Se verá al final de ${dond}, con tu nombre. Todo el grupo puede verla.</p>`;
+ if(fi)body+=fImg('sgImg','Portada o foto (opcional)',xv.img,xv.imgPos,sugSq(sec)?'1/1':'2/3')+fText('sgNom','Nombre',xv.nombre||'','Ej. el nombre de la película, canción, libro o juego')+fText('sgDe','Hecho por / Pertenece a (opcional)',xv.de||'','Ej. autor, artista, director o saga')+fArea('sgNota','¿Por qué se lo recomiendas? (opcional)',xv.nota||'','Ej. tiene la misma vibra que su serie favorita',3);
+ else body+=fText('sgTit','Título (opcional)',xv.titulo||'','Ej. Un lugar que creo que te encantaría')+`<label class="f"><span>Texto</span><small class="hint">Para hacer una lista, empieza cada renglón con un guion (-). Deja un renglón vacío para separar párrafos.</small><textarea id="sgTxt" rows="6" maxlength="4000" placeholder="Escribe aquí…">${esc(xv.texto||'')}</textarea></label>`;
+ body+=`<${fi?'details':'div'} class="f"${fi&&(xv.fotos||[]).length?' open':''}>${fi?'<summary>Más fotos (opcional)</summary>':`<span>Fotos (opcional, hasta ${SGF})</span>`}<small class="hint">Hasta ${SGF}. Súbelas, arrástralas aquí, o haz clic en el recuadro y pégalas con Ctrl+V.</small><div class="glr" id="fGal" tabindex="0" aria-label="Fotos"></div></${fi?'details':'div'}>`;
+ body+=`<details class="f"${ls.length?' open':''}><summary>Links (opcional)</summary><small class="hint">Para que pueda conocerlo: un tráiler, una canción, una página…</small>${rowsBox('rL',LCOLS,ls.length?ls:[{}],'Agregar link')}</details>`;
+ const rd=w=>fi?{nombre:val(w,'sgNom').slice(0,160),img:imgVal(w,'sgImg'),imgPos:posVal(w,'sgImg'),de:val(w,'sgDe').slice(0,160),nota:val(w,'sgNota').slice(0,2000)}:{titulo:val(w,'sgTit').slice(0,120),texto:$('#sgTxt',w).value.replace(/\s+$/,'').slice(0,4000)};
+ modal({t:old?'Editar sugerencia':`Sugerencia para ${p.nombre||'…'}`,body,ok:old?'Guardar':'Dejar sugerencia',
+  draft:{meta:{k:'sug',pid,tab,sid:sid||null},get:w=>({...rd(w),fotos:(w._gal||[]).map(f=>({img:f.img})),_lRaw:rawRows(w,'rL')})},
+  mount:w=>{wireRows(w,{rL:LCOLS});wireGal(w,xv.fotos||[],SGF);},
+  onOk:w=>{const r=readRows(w,'rL','url');if(r.bad){err(w,'Los links deben empezar con https://');return false;}
+   const c=rd(w),fo=(w._gal||[]).map(f=>({img:f.img}));
+   if(fi?!c.nombre&&!c.img:!c.titulo&&!c.texto.trim()&&!fo.length){err(w,fi?'Escribe un nombre o agrega una foto.':'Escribe un título o un texto.');return false;}
+   const id=old?old.id:nid(),me=PF(S.me),n={...(old?strip(old):{}),...c,fotos:fo,links:r.rows,pid,sec:tab,tipo,por:old?old.por:S.me,porN:(me&&me.nombre)||(old&&old.porN)||'',t:old?old.t:Date.now(),visto:0};
+   if(sec)n.secT=sec.titulo||'';if(old)n.te=Date.now();else n.conoce=false;
+   S.sug.set(id,{...n,id});save('sugerencias/'+id,n);render();toast(old?'Sugerencia guardada':`Listo, ${p.nombre||'tu amigo'} verá tu sugerencia`);}});}
+
+/* open a suggestion: everyone can read it; the owner marks it as seen by opening it */
+function sugVer(id){const s0=S.sug.get(id);if(!s0)return;
+ if(s0.pid===S.me&&!s0.visto)sugPut({...s0,visto:Date.now()});
+ const s=()=>S.sug.get(id)||s0,own=s0.pid===S.me,mine=s0.por===S.me;
+ const row=()=>`<div class="sga">${own?`<button type="button" class="b sm${s().conoce?' on':''}" data-sg="conoce" aria-pressed="${!!s().conoce}">${ico('ti-eye-check')} Sí lo conozco</button>${S.edit?'':`<button type="button" class="b sm p" data-sg="pasar">${ico('ti-arrow-right')} Pasar a un bloque</button>`}`:''}${mine?`<button type="button" class="b sm" data-sg="editar">${ico('ti-pencil')} Editar</button>`:''}</div>`;
+ modal({t:s0.tipo==='texto'?(s0.titulo||'Sugerencia'):(s0.nombre||'Sugerencia'),noOk:true,del:own||mine?'Borrar':'',footRow:row(),body:`<div class="pop in" id="sgV">${sugFull(s(),true)}</div>`,
+  onDel:()=>confirmar('¿Borrar esta sugerencia?',own&&!mine?`Se quita de tu perfil. ${esc(sugPor(s0))} no recibe ningún aviso.`:'Se quita del perfil. No se puede deshacer.','Borrar',()=>{S.sug.delete(id);remove('sugerencias/'+id);render();toast('Sugerencia borrada');}),
+  mount:w=>{wireSlides(w);w.addEventListener('click',e=>{const b=e.target.closest('[data-sg]');if(!b)return;e.stopPropagation();const k=b.dataset.sg;
+   if(k==='editar'){w._close();sugModal(id);}
+   else if(k==='pasar'){w._close();pasarModal(id);}
+   else if(k==='conoce'){const n={...s(),conoce:!s().conoce};sugPut(n);$('#sgV',w).innerHTML=sugFull(n,true);wireSlides(w);const r=$('.mfi',w);if(r)r.innerHTML=row();toast(n.conoce?'Marcada: sí lo conoces':'Quitaste la marca');}});}});}
+function sugPut(n){S.sug.set(n.id,n);save('sugerencias/'+n.id,strip(n));render();}
+/* the owner copies it into one of their blocks, keeping "Sugerido por", and it leaves the mailbox */
+function sugItem(s,b,lv,mx){const sg={por:s.por,porN:sugPor(s),t:s.t};if(s.nota)sg.nota=s.nota;
+ if(b.tipo==='texto')return {id:nid(),titulo:s.titulo||'',texto:s.texto||'',fotos:clone(s.fotos||[]),links:clone(s.links||[]),sug:sg};
+ const it={id:nid(),nombre:s.nombre||s.titulo||'',img:s.img||'',imgPos:s.imgPos,de:s.de||'',fotos:clone(s.fotos||[]),links:clone(s.links||[]),sug:sg};
+ if(b.tipo==='tier'){if(b.modo==='ranking'){it.nivel='sinpref';it.rank=mx+1;}else it.nivel=LV.includes(lv)?lv:'encanta';}
+ if(!it.imgPos)delete it.imgPos;return it;}
+function pasarModal(id){const s=S.sug.get(id);if(!s||s.pid!==S.me)return;if(S.edit){toast('Primero guarda o cancela tu edición.');return;}
+ if(S.v.v!=='perfil'||S.v.id!==s.pid||(S.v.tab||'general')!==s.sec)go({v:'perfil',id:s.pid,tab:s.sec});
+ const tx=s.tipo==='texto';let opts;
+ if(s.sec==='general')opts=tx?[['q','Curiosidades','texto']]:[];
+ else{const sec=curSec();if(!sec){toast('Espera a que cargue la sección.');return;}opts=(sec.bloques||[]).filter(b=>tx?b.tipo==='texto':b.tipo==='galeria'||b.tipo==='tier'||b.tipo==='deseos').map(b=>[b.id,b.titulo||BL[b.tipo][0],b.tipo,b.modo]);}
+ if(!opts.length){modal({t:'Pasar a un bloque',noOk:true,body:`<p style="margin:0">Esta sección no tiene un bloque donde ponerla. Agrega ${tx?'un bloque de texto':'una galería, una tier list o una lista de deseos'} en el modo edición y vuelve a intentarlo.</p>`});return;}
+ const nivelOn=v=>{const o=opts.find(x=>x[0]===v);return !!o&&o[2]==='tier'&&o[3]!=='ranking';};
+ modal({t:'Pasar a un bloque',ok:'Pasar',strict:false,body:`<p class="hint" style="margin:0">"${esc(tx?s.titulo||'Sugerencia':s.nombre||'Sugerencia')}" se copia como ${tx?'una entrada':'una ficha'} con la nota "Sugerido por ${esc(sugPor(s))}", y sale del buzón.</p>${fSel('psB','Bloque',opts.map(o=>[o[0],o[1]]),opts[0][0])}<div id="psLvW"${nivelOn(opts[0][0])?'':' hidden'}>${fSel('psLv','Nivel',NIV.filter(n=>n[0]!=='nomegusta'),'encanta')}</div>`,
+  mount:w=>{$('#psB',w).addEventListener('change',e=>{$('#psLvW',w).hidden=!nivelOn(e.target.value);});},
+  onOk:w=>{const s2=S.sug.get(id);if(!s2)return;const bid=val(w,'psB'),L=listFor(bid);if(!L){err(w,'No se encontró ese bloque.');return false;}
+   const it=sugItem(s2,L.b,val(w,'psLv'),L.b.tipo==='tier'?maxRank(L.items):0);L.items.push(it);if(L.b.tipo!=='texto')S.hl=bid+'|'+it.id;L.commit();
+   S.sug.delete(id);remove('sugerencias/'+id);render();toast(`Listo: se agregó a "${(opts.find(o=>o[0]===bid)||[])[1]||'el bloque'}"`);}});}
+/* "Sugerido por" on a ficha or entry that came from the mailbox */
+const sugDeHTML=x=>x&&x.sug?`<div class="fq sgq"><span>${ico('ti-mailbox')} Sugerido por ${esc((S.perf.get(x.sug.por)||{}).nombre||x.sug.porN||'alguien')}</span>${x.sug.nota?`<p>${esc(x.sug.nota)}</p>`:''}</div>`:'';
+
+/* ---------- bell: notices for the profile owner ----------
+   Una lista calculada de lo que ya hay (por ahora, sugerencias; después, comentarios). Cada aviso:
+   {id, t, nueva, por, porN, txt, sub, go}. "Nueva" se apaga al abrir lo que avisa. */
+function avisos(){if(!S.me)return [];const L=[];
+ S.sug.forEach(s=>{if(s.pid!==S.me||s.por===S.me)return;L.push({id:'s:'+s.id,t:s.te||s.t||0,nueva:!s.visto,por:s.por,porN:s.porN,txt:`${sugPor(s)} ${s.te?'editó su':'dejó una'} sugerencia en ${sugSecN(s)}`,sub:s.tipo==='texto'?(s.titulo||String(s.texto||'').slice(0,80)):s.nombre,go:()=>sugIr(s.id)});});
+ return L.sort((a,b)=>b.t-a.t);}
+function sugIr(id){const s=S.sug.get(id);if(!s)return;const v={v:'perfil',id:s.pid,tab:s.sec||'general'},open=()=>setTimeout(()=>sugVer(id),0);
+ if(S.edit&&S.d&&dChanged()&&s.pid!==S.v.id){leaveGuard(()=>{go(v,true);open();});return;}go(v);open();}
+function avisosModal(){const L=avisos().slice(0,40);
+ const row=a=>`<button type="button" class="avr${a.nueva?' nv':''}" data-av="${esc(a.id)}">${avatar(S.perf.get(a.por)||{nombre:a.porN||'?'},'avav')}<span class="avt"><b>${esc(a.txt)}</b>${a.sub?`<small>${esc(a.sub)}</small>`:''}<small class="avd">${esc(fechaC(a.t))}</small></span>${a.nueva?'<span class="avn">Nueva</span>':''}</button>`;
+ modal({t:'Avisos',noOk:true,body:L.length?`<div class="avl">${L.map(row).join('')}</div>`:`<p class="mu" style="margin:0">Aquí verás cuando alguien te deje una sugerencia.</p>`,
+  mount:w=>{w.addEventListener('click',e=>{const b=e.target.closest('[data-av]');if(!b)return;const a=L.find(x=>x.id===b.dataset.av);w._close();if(a)a.go();});}});}
+function syncBell(){const bl=$('#navBell');if(!bl)return;const ok=!!(S.me&&S.perf.has(S.me));bl.hidden=!ok;if(!ok)return;
+ const n=avisos().filter(a=>a.nueva).length,bd=$('.bdg',bl),t=n?`Avisos: ${n} ${n===1?'nuevo':'nuevos'}`:'Avisos';bd.hidden=!n;bd.textContent=n>9?'9+':String(n);bl.title=t;bl.setAttribute('aria-label',t);}
 
 /* ---------- groups ---------- */
 function vGrupos(){const gs=misGrupos();
@@ -1217,6 +1340,7 @@ function perfilModal(id,manual){
 async function borrarPerfil(pid){const t=toast('Borrando…',0);
  try{const s=await S.db.collection(`perfiles/${pid}/secciones`).get();for(const d of s.docs)await S.db.doc(`perfiles/${pid}/secciones/${d.id}`).delete();
   for(const g of [...S.grupos.values()].filter(g=>g.festejado===pid)){for(const c of cartOf(g.id)){await S.db.doc('carrito/'+c.id).delete();S.cart.delete(c.id);}await S.db.doc('grupos/'+g.id).delete();S.grupos.delete(g.id);}
+  for(const s of [...S.sug.values()].filter(s=>s.pid===pid)){await S.db.doc('sugerencias/'+s.id).delete();S.sug.delete(s.id);}
   await S.db.doc('perfiles/'+pid).delete();S.perf.delete(pid);if(drafting(pid))endEdit();dropDraft(pid);t.done('Perfil borrado');go({v:'home'});}
  catch(e){t.close();fail(e);}}
 function vincular(old){
@@ -1458,7 +1582,7 @@ function sorpresa(){const g=S.grupos.get(S.v.id);if(!g)return;
 
 /* ---------- backup ---------- */
 async function respaldo(conImg){if(!S.db)return;const t=toast('Preparando respaldo…',0);
- try{const out={app:'regalos-amigos',version:3,fecha:new Date().toLocaleString('es-MX'),perfiles:{},secciones:{},grupos:{},carrito:{},ajustes:{},imagenes:{}};S.aj.forEach(a=>{out.ajustes[a.id]=strip(a);});
+ try{const out={app:'regalos-amigos',version:3,fecha:new Date().toLocaleString('es-MX'),perfiles:{},secciones:{},grupos:{},carrito:{},ajustes:{},sugerencias:{},imagenes:{}};S.aj.forEach(a=>{out.ajustes[a.id]=strip(a);});S.sug.forEach(s=>{out.sugerencias[s.id]=strip(s);});
   for(const p of S.perf.values()){out.perfiles[p.id]=strip(p);const s=await S.db.collection(`perfiles/${p.id}/secciones`).get();out.secciones[p.id]=Object.fromEntries(s.docs.map(d=>[d.id,clone(d.data())]));}
   S.grupos.forEach(g=>{out.grupos[g.id]=strip(g);});S.cart.forEach(c=>{out.carrito[c.id]=strip(c);});
   if(conImg){const ids=new Set();JSON.stringify(out,(k,v)=>{if(IMGK.has(k)&&typeof v==='string'&&v.startsWith('a:'))ids.add(v.slice(2));return v;});let i=0;
@@ -1475,7 +1599,7 @@ async function restaurar(file){let d;try{d=JSON.parse(await file.text());}catch(
    if(S.assets)for(const [id,du] of im){t.set(`Subiendo fotos… ${++i} de ${im.length}`);try{const bl=dataToBlob(du);if(bl){const r=await S.assets.upload(bl);map[id]=r.id;}}catch(e){}}
    const fix=o=>JSON.parse(JSON.stringify(o||{}),(k,v)=>IMGK.has(k)&&typeof v==='string'&&v.startsWith('a:')&&map[v.slice(2)]?'a:'+map[v.slice(2)]:v);
    const gids=Object.keys(d.grupos||{});if(gids.length){t.close();const pw=await pedirClaveGrupos(gids.length);if(pw)for(const id of gids)await RT.claveGrupoNueva(id,pw);else{d.grupos={};d.carrito={};}t.set('Restaurando…');}
-   const W=[];Object.entries(d.perfiles||{}).forEach(([id,p])=>W.push(['perfiles/'+id,fix(p)]));Object.entries(d.secciones||{}).forEach(([pid,ss])=>Object.entries(ss||{}).forEach(([sid,s])=>W.push([`perfiles/${pid}/secciones/${sid}`,fix(s)])));Object.entries(d.grupos||{}).forEach(([id,g])=>W.push(['grupos/'+id,fix(g)]));Object.entries(d.carrito||{}).forEach(([id,c])=>W.push(['carrito/'+id,fix(c)]));Object.entries(d.ajustes||{}).forEach(([id,a])=>W.push(['ajustes/'+id,fix(a)]));
+   const W=[];Object.entries(d.perfiles||{}).forEach(([id,p])=>W.push(['perfiles/'+id,fix(p)]));Object.entries(d.secciones||{}).forEach(([pid,ss])=>Object.entries(ss||{}).forEach(([sid,s])=>W.push([`perfiles/${pid}/secciones/${sid}`,fix(s)])));Object.entries(d.grupos||{}).forEach(([id,g])=>W.push(['grupos/'+id,fix(g)]));Object.entries(d.carrito||{}).forEach(([id,c])=>W.push(['carrito/'+id,fix(c)]));Object.entries(d.ajustes||{}).forEach(([id,a])=>W.push(['ajustes/'+id,fix(a)]));Object.entries(d.sugerencias||{}).forEach(([id,s])=>W.push(['sugerencias/'+id,fix(s)]));
    let n=0,bad=0;for(const [path,doc] of W){t.set(`Guardando… ${++n} de ${W.length}`);try{await S.db.doc(path).set(doc);}catch(e){if(e&&e.code==='quota_exceeded')throw e;bad++;}}
    t.done(bad?`Restaurado, con ${bad} elementos que no se pudieron guardar`:'Respaldo restaurado');}
   catch(e){t.close();fail(e);}});}
@@ -1484,7 +1608,7 @@ function pedirClaveGrupos(n){return new Promise(res=>{let done=false;const fin=v
   onOk:w=>{const a=$('#rgPw',w).value,b=$('#rgPw2',w).value;if(a.trim().length<8){err(w,'Debe tener al menos 8 caracteres.');return false;}if(a!==b){err(w,'Las dos contraseñas no son iguales.');return false;}fin(a);},
   mount:(w,close)=>{const o=new MutationObserver(()=>{if(!w.isConnected){o.disconnect();fin(null);}});o.observe(document.body,{childList:true});}});});}
 async function usados(){const ids=new Set(),walk=o=>JSON.stringify(o,(k,v)=>{if(IMGK.has(k)&&typeof v==='string'&&v.startsWith('a:'))ids.add(v.slice(2));return v;});
- for(const p of S.perf.values()){walk(p);const s=await S.db.collection(`perfiles/${p.id}/secciones`).get();s.docs.forEach(d=>walk(d.data()));}S.cart.forEach(walk);S.aj.forEach(walk);return ids;}
+ for(const p of S.perf.values()){walk(p);const s=await S.db.collection(`perfiles/${p.id}/secciones`).get();s.docs.forEach(d=>walk(d.data()));}S.cart.forEach(walk);S.aj.forEach(walk);S.sug.forEach(walk);return ids;}
 async function espacio(){try{const r=await S.assets.list(),u=r.usage,el=$('#stUse');if(el)el.textContent=`${u.files} fotos · ${mb(u.bytes)} de ${mb(u.maxBytes)} usados`;}catch(e){toast('No se pudo revisar el espacio.');}}
 async function limpiar(){const t=toast('Buscando fotos sin usar…',0);
  try{const used=await usados(),r=await S.assets.list(),un=r.assets.filter(a=>!used.has(a.id)&&!a.enCarrito);t.close();if(!un.length){toast('No hay fotos sin usar.');return;}
@@ -1505,7 +1629,7 @@ const A={
  color:e=>colorModal(e.dataset.i,e.dataset.lv),modo:e=>setModo(e.dataset.k,e.dataset.m),
  nuevaSec:()=>secModal(),nuevoBloque:()=>blkModal(),blkMv:e=>blkMove(e.dataset.b,+e.dataset.d),
  blkDel:e=>{const sec=curSec(),b=sec&&(sec.bloques||[]).find(x=>x.id===e.dataset.b);if(!b)return;confirmar(`¿Borrar el bloque "${b.titulo||BL[b.tipo][0]}"?`,'Se borra con todo lo que tiene. No se puede deshacer.','Borrar bloque',()=>{const s=clone(curSec());s.bloques=(s.bloques||[]).filter(x=>x.id!==b.id);putSec(S.v.id,s);});},
- item:e=>itemModal(e.dataset.b,e.dataset.i,e.dataset.lv),ver:e=>verItem(e.dataset.b,e.dataset.i),yaLo:e=>yaLo(e.dataset.b,e.dataset.i),alCarrito:e=>alCarrito(e.dataset.b,e.dataset.i),
+ item:e=>itemModal(e.dataset.b,e.dataset.i,e.dataset.lv),ver:e=>verItem(e.dataset.b,e.dataset.i),sugNueva:()=>sugModal(),sugVer:e=>sugVer(e.dataset.i),avisos:()=>avisosModal(),yaLo:e=>yaLo(e.dataset.b,e.dataset.i),alCarrito:e=>alCarrito(e.dataset.b,e.dataset.i),
  grupoId:()=>grupoIdModal(),
  txEd:e=>txModal(e.dataset.b,e.dataset.i),txVer:e=>txVer(e.dataset.b,e.dataset.i,e.dataset.k),txSet:e=>setTx(e.dataset.b,e.dataset.k,e.dataset.v),
  apoAdd:()=>{const p=clone(PF(S.v.id));if(!p||!S.edit)return;const inp=$('#gpApoNew'),v=String(inp&&inp.value||'').trim().slice(0,40);if(!v){if(inp)inp.focus();return;}
@@ -1618,6 +1742,7 @@ async function start(){
  sub('c',db.collection('carrito'),s=>{S.cart=mapFrom(s,'carrito/',S.cart);ok('c')(s);if(S.cart.changed||first.c){first.c=0;render();}});
  sub('pal',db.collection('paleta'),s=>{S.pal=mapFrom(s,'paleta/',S.pal);if(S.pal.changed&&S.v.v==='ajustes')render();});
  sub('m',db.collection('marcas'),s=>{S.marcas=mapFrom(s,'marcas/',S.marcas);if(S.marcas.changed)render();});
+ sub('sg',db.collection('sugerencias'),s=>{S.sug=mapFrom(s,'sugerencias/',S.sug);if(S.sug.changed)render();});
  sub('aj',db.collection('ajustes'),s=>{S.aj=mapFrom(s,'ajustes/',S.aj);applyBrand();if(S.aj.changed&&S.v.v==='ajustes')render();});
  RT.onImg=()=>{render();$$('img[data-ref]:not([src])').forEach(im=>{const u=src(im.dataset.ref);if(u)im.src=u;});applyBrand();};RT.onStatus=syncChip;RT.onGone=(gid,why)=>{if(S.v.v==='grupo'&&S.v.id===gid)go({v:'grupos'});toast(why==='clave'?'Cambiaron la contraseña de un grupo. Pídela para volver a abrirlo.':'Un grupo que tenías abierto ya no existe.',6000);};
  syncChip(RT.status());syncSubs();render();applyBrand();setTimeout(quienAuto,1200);
